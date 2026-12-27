@@ -1,8 +1,23 @@
 import { DomainError } from './errors.js';
 import path from 'node:path';
 
+/**
+ * True for an STL's name or path: ends in `.stl` and isn't hidden. macOS
+ * writes `._orc.stl` (AppleDouble metadata, not 3D data) beside files on
+ * exFAT, FAT and network drives; those end in `.stl` too.
+ */
 export function isStl(p: string): boolean {
-  return p.toLowerCase().endsWith('.stl');
+  const name = p.slice(Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\')) + 1);
+  return !name.startsWith('.') && name.toLowerCase().endsWith('.stl');
+}
+
+/**
+ * True if any part of library-relative `relPath` starts with '.': hidden
+ * files (`._orc.stl`, `.DS_Store`), anything in hidden folders (`.Trashes`,
+ * `.Spotlight-V100`), and the app's own data folder. The app ignores them.
+ */
+export function isHidden(relPath: string): boolean {
+  return relPath.split('/').some((segment) => segment.startsWith('.'));
 }
 
 /** Library-relative path with forward slashes, as stored in the database. */

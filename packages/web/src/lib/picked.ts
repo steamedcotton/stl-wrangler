@@ -15,6 +15,9 @@ export interface PreparedUpload {
 
 const isStl = (p: string) => p.toLowerCase().endsWith('.stl');
 
+/** True if any part of the path starts with '.', as in `._orc.stl` or `.Trashes/x.stl`. */
+const isHidden = (p: string) => p.split('/').some((segment) => segment.startsWith('.'));
+
 /** True for photo files a browser can show (by type, or by extension when the type is unknown). */
 export function isPhoto(file: { name: string; type: string }): boolean {
   if (file.type !== '') return file.type.startsWith('image/');
@@ -26,8 +29,10 @@ export function isPhoto(file: { name: string; type: string }): boolean {
  * download), strips that folder from the paths and reports its name.
  */
 export function prepareUpload(picked: PickedFile[]): PreparedUpload {
-  const stls = picked.filter((p) => isStl(p.path));
-  const skipped = picked.length - stls.length;
+  // Hidden files (macOS's `._orc.stl`, `.DS_Store`) are dropped silently: the user never sees them.
+  const visible = picked.filter((p) => !isHidden(p.path));
+  const stls = visible.filter((p) => isStl(p.path));
+  const skipped = visible.length - stls.length;
   const tops = new Set(stls.map((p) => (p.path.includes('/') ? p.path.slice(0, p.path.indexOf('/')) : null)));
   const [top] = tops;
   if (tops.size === 1 && top) {

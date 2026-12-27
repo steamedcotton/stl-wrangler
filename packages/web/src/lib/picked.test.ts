@@ -18,6 +18,16 @@ describe('prepareUpload', () => {
     ]);
   });
 
+  it('drops hidden files silently, such as macOS ._ metadata files', () => {
+    const r = prepareUpload([
+      f('Dragon/body.stl'),
+      f('Dragon/._body.stl'),
+      f('Dragon/.DS_Store'),
+      f('Dragon/.cache/x.stl'),
+    ]);
+    expect([r.files.map((p) => p.path), r.skipped, r.folderName]).toEqual([['body.stl'], 0, 'Dragon']);
+  });
+
   it('keeps paths as they are when things came from several places', () => {
     const r = prepareUpload([f('dragon/body.stl'), f('orc.stl')]);
     expect([r.files.map((p) => p.path), r.folderName]).toEqual([['dragon/body.stl', 'orc.stl'], null]);

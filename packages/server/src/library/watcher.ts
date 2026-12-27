@@ -1,10 +1,20 @@
 import chokidar from 'chokidar';
-import path from 'node:path';
 import type { Db } from '../db/client.js';
-import { DATA_DIR_NAME } from '../config.js';
 import { folderGone, folderSeen, settleModels } from './models.js';
-import { isStl, toRelative } from './paths.js';
-import { fileGone, fileSeen, markVanished } from './sync.js';
+import { isHidden, isStl, toRelative } from './paths.js';
+import { fileGone, fileSeen, forgetHidden, markVanished } from './sync.js';
+
+/**
+ * What the watcher skips: hidden files and folders (which covers the data
+ * folder), and files that aren't STLs. Skipping a folder skips all inside it.
+ * `isFile` is undefined when chokidar hasn't stat'ed the path yet.
+ */
+export function ignoredByWatcher(libraryRoot: string, absPath: string, isFile: boolean | undefined): boolean {
+  const rel = toRelative(libraryRoot, absPath);
+  if (rel === '') return false;
+  if (isHidden(rel)) return true;
+  return isFile === true && !isStl(rel);
+}
 
 export interface WatchOptions {
   log: (msg: string) => void;
@@ -19,7 +29,8 @@ export interface WatchOptions {
  * Resolves once the initial scan has been queued; files keep hashing after that.
  */
 export function watchLibrary(db: Db, libraryRoot: string, { log, onChange }: WatchOptions) {
-  const dataDir = path.join(libraryRoot, DATA_DIR_NAME);
+  // Earlier versions indexed hidden files such as `._orc.stl`; drop those records.
+  forgetHidden(db);
 
   // Anything that vanished while the app was closed must be Missing before the
   // scan reports its new location, or it can't be re-linked.
@@ -44,7 +55,7 @@ export function watchLibrary(db: Db, libraryRoot: string, { log, onChange }: Wat
   const rel = (p: string) => toRelative(libraryRoot, p);
 
   const watcher = chokidar.watch(libraryRoot, {
-    ignored: [{ path: dataDir, recursive: true }, (p, stats) => stats?.isFile() === true && !isStl(p)],
+    ignored: (p, stats) => ignoredByWatcher(libraryRoot, p, stats?.isFile()),
     awaitWriteFinish: { stabilityThreshold: 2000, pollInterval: 100 },
   });
 
