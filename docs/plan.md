@@ -1,0 +1,67 @@
+# Implementation plan
+
+Vocabulary is defined in [GLOSSARY.md](../GLOSSARY.md). Key decisions are in [docs/adr/](./adr/).
+
+## Domain rules (agreed)
+
+- **Scope:** only `.stl` files are STLs. `.zip` files are never unpacked. Images in a Model folder are only possible Covers.
+- **Models:** a folder is a Model only when the user marks it (ADR 0001). Every STL anywhere under it is a Part. Models never nest: you can't mark a folder inside a Model, or a folder that contains one.
+- **Items:** an Item is a Model or a Standalone STL. Tags and Print Photos attach to Items, never to Parts.
+- **Crossing a Model boundary:**
+  - A Standalone STL that becomes a Part merges its tags and photos into the Model. In the app, you're warned first.
+  - A Part that becomes Standalone starts with no tags.
+  - Both rules also apply to moves made outside the app.
+- **Mark and unmark:**
+  - Marking a folder as a Model gives the Model the union of its STLs' tags and photos.
+  - Unmarking copies the Model's tags to each STL. Print Photos and a custom Cover go to the largest STL. Nothing is lost, and you're told first.
+- **Duplicates:** each copy is its own STL. A Duplicates view lists them, and uploads warn about them.
+- **Trash:**
+  - Deleting in the app moves the Item or Part to `.stl-wrangler/trash/` (ADR 0002).
+  - Restore returns it to its original path, adding a ` (restored)` suffix if that path is taken.
+  - Clean-up asks for confirmation, shows the total size, deletes the trash for good, and forgets STLs that have been Missing for more than 30 days.
+- **Missing:** records are kept so that moves made outside the app re-link. If several Missing records have the same hash, the most recently Missing one is re-linked. A Model re-links when all of its Parts reappear under one new folder.
+- **Covers:** the first image in the Model folder, else the Thumbnail of its largest Part. "Set as cover" accepts any Part Thumbnail, folder image or Print Photo.
+- **Tags:** flat and lowercase, using `[a-z0-9-]`. A tag is created the first time it's used and disappears when no Item uses it.
+- **Search:** plain words match Model, Standalone STL and Part names. A Part match shows its Model with "matched: …". `#tag` terms filter by tag, and the two can be combined.
+- **Views:** the folder view is home. Search and tag filters show results in the All Items view. A Model page shows its Parts, folder images and Print Photos.
+- **Uploads:** drop `.stl` files into the current folder, or use "Upload as new Model" (files plus a name).
+
+## Milestones
+
+### 0. Domain foundation (server only)
+- Schema: `models` (folder path, missingSince, cover), `items` (a Model or a Standalone STL), and tags and photos moved from files to items. Files get a nullable `modelId`. Add trash records with the original path.
+- Make `library/sync.ts` follow the boundary-crossing rules and Model re-linking. Make re-linking pick the most recently Missing record.
+- Detect Duplicates with a query grouped by hash.
+- Tests for every rule above, using `openDb(':memory:')` and `app.inject()`.
+
+### 1. Browse
+- API to list a folder: subfolders plus the Items in it. Endpoints for a Model's details.
+- Thumbnail pipeline:
+  - The server lists the hashes that have no Thumbnail.
+  - A Web Worker with `OffscreenCanvas` renders one STL at a time.
+  - The worker uploads the PNG to `.stl-wrangler/thumbnails/<hash>.png`.
+- Choose Covers.
+- Push live updates from the watcher to the browser with server-sent events.
+- UI: folder view with an Item grid, breadcrumbs, a Model page, and the existing 3D viewer.
+
+### 2. Find
+- FTS5 index over STL and Model names, kept up to date by sync.
+- Search box, the All Items view, and "matched: Part" hints.
+
+### 3. Organize
+- Move, rename and mkdir through the app. These write to disk first and then update records directly.
+- Mark and unmark Model, with the warnings.
+- Checkbox multi-select, bulk move and bulk mark.
+
+### 4. Tag
+- Add and remove tags on one Item or many. Autocomplete from existing tags.
+- `#tag` filters in search.
+
+### 5. Ingest
+- Upload by drag and drop into the current folder, plus "Upload as new Model". Duplicate warnings.
+
+### 6. Prints
+- Upload Print Photos into `.stl-wrangler/photos/`. Model page gallery. Set as cover.
+
+### 7. Trash
+- Trash and restore for Items and Parts. A Trash view. Clean-up with the Missing purge.
