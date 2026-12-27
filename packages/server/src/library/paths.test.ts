@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { isStl, toAbsolute, toRelative } from './paths.js';
+import { isHidden, isStl, toAbsolute, toRelative } from './paths.js';
 
 const root = path.resolve('/library');
 
@@ -19,5 +19,21 @@ describe('paths', () => {
   it('refuses paths that escape the library', () => {
     expect(() => toAbsolute(root, '../etc/passwd')).toThrow(/escapes/);
     expect(() => toAbsolute(root, '/etc/passwd')).toThrow(/escapes/);
+  });
+
+  it('does not count hidden files as STLs, such as macOS ._ metadata files', () => {
+    expect(isStl('minis/._orc.stl')).toBe(false);
+    expect(isStl('._orc.stl')).toBe(false);
+    expect(isStl('minis/orc.stl')).toBe(true);
+    expect(isStl('/Volumes/.drive/minis/orc.stl')).toBe(true);
+  });
+
+  it('finds hidden segments anywhere in a library path', () => {
+    expect(isHidden('minis/._orc.stl')).toBe(true);
+    expect(isHidden('.Trashes/501/orc.stl')).toBe(true);
+    expect(isHidden('.stl-wrangler/library.db')).toBe(true);
+    expect(isHidden('minis/orc.stl')).toBe(false);
+    expect(isHidden('minis/orc..stl')).toBe(false);
+    expect(isHidden('')).toBe(false);
   });
 });

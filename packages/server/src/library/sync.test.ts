@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDb, type Db } from '../db/client.js';
 import { files, items } from '../db/schema.js';
-import { fileGone, fileSeen, markVanished } from './sync.js';
+import { fileGone, fileSeen, forgetHidden, markVanished } from './sync.js';
 import { addTag, fileByPath, put, tagNames } from './test-utils.js';
 
 let root: string;
@@ -116,5 +116,26 @@ describe('markVanished', () => {
     markVanished(db, root);
 
     expect(fileByPath(db, 'cube.stl').missingSince).toBeNull();
+  });
+});
+
+describe('forgetHidden', () => {
+  it('deletes records of hidden files and folders, keeping trashed ones', async () => {
+    for (const rel of ['minis/orc.stl', 'minis/._orc.stl', '.Trashes/501/elf.stl', 'keep.stl']) {
+      await put(root, rel, rel);
+      await fileSeen(db, root, rel);
+    }
+    const { trashPaths } = await import('./trash.js');
+    await trashPaths({ db, libraryRoot: root, dataDir: path.join(root, '.stl-wrangler') }, ['keep.stl']);
+
+    forgetHidden(db);
+
+    const left = db.select({ path: files.path, trashId: files.trashId }).from(files).all();
+    expect(
+      left.map((f) => [f.path.startsWith('.stl-wrangler/trash/') ? 'trashed' : f.path, f.trashId !== null]).sort(),
+    ).toEqual([
+      ['minis/orc.stl', false],
+      ['trashed', true],
+    ]);
   });
 });

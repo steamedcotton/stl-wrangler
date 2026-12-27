@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, like, or } from 'drizzle-orm';
 import { existsSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import type { Db } from '../db/client.js';
@@ -98,5 +98,24 @@ export function markVanished(db: Db, libraryRoot: string, now = new Date()): voi
         tx.update(models).set({ missingSince: now }).where(eq(models.id, m.id)).run();
       }
     }
+  });
+}
+
+/** SQL: `column` is a hidden path (some segment starts with '.'). */
+const hidden = (column: typeof files.path | typeof models.path) => or(like(column, '.%'), like(column, '%/.%'));
+
+/**
+ * Deletes records of hidden files and folders, which the app ignores (see
+ * `isHidden`). Trashed records live in the hidden data folder on purpose and
+ * are kept.
+ */
+export function forgetHidden(db: Db): void {
+  db.transaction((tx) => {
+    tx.delete(files)
+      .where(and(isNull(files.trashId), hidden(files.path)))
+      .run();
+    tx.delete(models)
+      .where(and(isNull(models.trashId), hidden(models.path)))
+      .run();
   });
 }
