@@ -206,6 +206,19 @@ button.link { border: 0; background: none; padding: 0; color: var(--accent); }
 .cover-thumb > span { padding: 8px; text-align: center; font-size: 0.75rem; line-height: 1.3; }
 .cover-label { font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.trash-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.trash-list li { display: grid; grid-template-columns: 56px 1fr auto auto; gap: 14px; align-items: center; padding: 10px 14px; }
+.trash-list li + li { border-top: 1px solid var(--border); }
+.trash-cover { position: relative; width: 56px; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: var(--cover); }
+.trash-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.trash-name { display: grid; gap: 2px; min-width: 0; }
+.trash-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trash-name small, .trash-meta { color: var(--muted); }
+.trash-meta { text-align: right; }
+.trash-list button { padding: 5px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font: inherit; }
+.trash-list button:hover { border-color: var(--accent); }
+.side button.link { margin: 8px 0 0; padding: 0; font-size: 0.85rem; }
+
 @media (max-width: 800px) {
   .detail { grid-template-columns: 1fr; }
   .viewer { height: 55vh; }

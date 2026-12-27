@@ -1,18 +1,19 @@
-import { api } from "../lib/api";
-import { parentOf } from "../lib/paths";
-import { formatBytes } from "../lib/format";
-import { TagList } from "./TagList";
-import { useFetch } from "../lib/useFetch";
-import { Breadcrumbs } from "./Breadcrumbs";
-import { StlViewer } from "./StlViewer";
-import { useState } from "react";
-import { coverCandidates } from "../lib/covers";
-import { isPhoto } from "../lib/picked";
-import { useFileDrop } from "../lib/useFileDrop";
-import { CoverPicker } from "./CoverPicker";
-import { Prints } from "./Prints";
-import { useActions } from "./useActions";
-import { usePhotoAdder } from "./usePhotoAdder";
+import { api } from '../lib/api';
+import { parentOf } from '../lib/paths';
+import { formatBytes } from '../lib/format';
+import { TagList } from './TagList';
+import { replaceRoute } from '../lib/route';
+import { useFetch } from '../lib/useFetch';
+import { Breadcrumbs } from './Breadcrumbs';
+import { StlViewer } from './StlViewer';
+import { useState } from 'react';
+import { coverCandidates } from '../lib/covers';
+import { isPhoto } from '../lib/picked';
+import { useFileDrop } from '../lib/useFileDrop';
+import { CoverPicker } from './CoverPicker';
+import { Prints } from './Prints';
+import { useActions } from './useActions';
+import { usePhotoAdder } from './usePhotoAdder';
 
 export function StlPage({ id, version }: { id: number; version: number }) {
   const { data, error } = useFetch(`stl:${id}`, version, () => api.stl(id));
@@ -21,8 +22,7 @@ export function StlPage({ id, version }: { id: number; version: number }) {
   const photoAdder = usePhotoAdder(data?.item.id);
   // Photos dropped on the page become Print Photos.
   const dragging = useFileDrop(
-    (picked) =>
-      photoAdder.add(picked.filter((p) => isPhoto(p.file)).map((p) => p.file)),
+    (picked) => photoAdder.add(picked.filter((p) => isPhoto(p.file)).map((p) => p.file)),
     data !== undefined,
   );
 
@@ -50,34 +50,32 @@ export function StlPage({ id, version }: { id: number; version: number }) {
             type="button"
             disabled={photos.length === 0}
             onClick={() => setChoosingCover(true)}
-            title={
-              photos.length === 0
-                ? "Add a photo of a print to use it as the cover"
-                : undefined
-            }
+            title={photos.length === 0 ? 'Add a photo of a print to use it as the cover' : undefined}
           >
             Choose cover…
           </button>
           <button type="button" onClick={() => void actions.rename(item.path)}>
             Rename
           </button>
+          <button type="button" onClick={() => void actions.moveTo([item.path])}>
+            Move to…
+          </button>
           <button
             type="button"
-            onClick={() => void actions.moveTo([item.path])}
+            onClick={() =>
+              void actions.deleteToTrash([item.path]).then((ok) => {
+                if (ok) replaceRoute({ view: 'folder', path: parentOf(item.path) });
+              })
+            }
           >
-            Move to…
+            Delete…
           </button>
         </div>
       </header>
       <div className="viewer">
         <StlViewer url={api.fileContentUrl(id)} />
       </div>
-      <Prints
-        itemId={item.id}
-        photos={photos}
-        cover={cover}
-        adder={photoAdder}
-      />
+      <Prints itemId={item.id} photos={photos} cover={cover} adder={photoAdder} />
       {choosingCover && (
         <CoverPicker
           itemId={item.id}

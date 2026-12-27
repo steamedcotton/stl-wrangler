@@ -51,6 +51,15 @@ export function useActions() {
         }
       },
 
+      /** Moves Models, Standalone STLs or Parts to the Trash, after confirming. */
+      deleteToTrash(paths: string[]): Promise<boolean> {
+        return perform(dialogs, refresh, {
+          title: paths.length === 1 ? `Move ${baseName(paths[0]!)} to the Trash?` : `Move ${paths.length} items to the Trash?`,
+          confirmLabel: 'Move to Trash',
+          run: (preview) => api.trash(paths, preview),
+        });
+      },
+
       async rename(path: string): Promise<boolean> {
         const current = baseName(path);
         const isStl = current.toLowerCase().endsWith('.stl');

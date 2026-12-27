@@ -47,7 +47,9 @@ export async function fileSeen(db: Db, libraryRoot: string, relPath: string, kno
     const moved = tx
       .select()
       .from(files)
-      .where(and(eq(files.hash, hash), isNotNull(files.missingSince)))
+      // Trashed records are absent too, but stay in the Trash: a copy
+      // appearing elsewhere is a new STL, not the trashed one coming back.
+      .where(and(eq(files.hash, hash), isNotNull(files.missingSince), isNull(files.trashId)))
       .orderBy(desc(files.missingSince), desc(files.id))
       .get();
     if (moved) {

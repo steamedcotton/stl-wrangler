@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { DialogsProvider } from './components/Dialogs';
 import { FolderView } from './components/FolderView';
 import { ItemsView } from './components/ItemsView';
+import { TrashView } from './components/TrashView';
 import { ModelPage } from './components/ModelPage';
 import { SearchBox } from './components/SearchBox';
 import { StlPage } from './components/StlPage';
@@ -55,12 +56,16 @@ export function App() {
               <a className="nav-link" href={routeHref({ view: 'items', query: '' })}>
                 All Items
               </a>
+              <a className="nav-link" href={routeHref({ view: 'trash' })}>
+                Trash
+              </a>
             </header>
             <main>
               {route.view === 'folder' && <FolderView path={route.path} version={version} />}
               {route.view === 'model' && <ModelPage id={route.id} partId={route.partId} version={version} />}
               {route.view === 'stl' && <StlPage id={route.id} version={version} />}
               {route.view === 'items' && <ItemsView query={route.query} version={version} />}
+              {route.view === 'trash' && <TrashView version={version} />}
             </main>
           </div>
         </DialogsProvider>

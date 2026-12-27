@@ -65,5 +65,6 @@ Vocabulary is defined in [GLOSSARY.md](../GLOSSARY.md). Key decisions are in [do
 - Upload Print Photos into `.stl-wrangler/photos/`. Model page gallery. Set as cover.
 - Done: Prints gallery and photo viewer on Model and STL pages; dropping only images on those pages adds Print Photos. The browser renders an 800px preview per photo (no server-side resizing, as with Thumbnails). "Choose cover…" offers Print Photos, folder images and Part Thumbnails; a choice that stops applying (Part moved out, image deleted) is ignored rather than forgotten. HEIC is refused with a hint to export JPEG.
 
-### 7. Trash
+### 7. Trash ✅
 - Trash and restore for Items and Parts. A Trash view. Clean-up with the Missing purge.
+- Done: "Delete…" on Model and STL pages, for a Model's Part, and for selections in the folder and All Items views. Trashed records point at `.stl-wrangler/trash/<id>/` and are never re-linked. A Part goes back into its Model's folder even if the Model moved, and restoring a Part whose Model is also in the Trash restores the Model first. A Model isn't restored inside another Model.

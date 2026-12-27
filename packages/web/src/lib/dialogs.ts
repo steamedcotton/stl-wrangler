@@ -15,6 +15,8 @@ export interface ConfirmOptions {
   title: string;
   warnings: string[];
   confirmLabel: string;
+  /** Just tells the user something: no Cancel button. */
+  notice?: boolean;
 }
 export interface PickFolderOptions {
   title: string;

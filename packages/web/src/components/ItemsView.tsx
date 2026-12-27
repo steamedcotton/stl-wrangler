@@ -82,6 +82,9 @@ export function ItemsView({ query, version }: { query: string; version: number }
           <button type="button" onClick={() => void actions.moveTo(chosen.map((i) => i.path)).then(done)}>
             Move to…
           </button>
+          <button type="button" onClick={() => void actions.deleteToTrash(chosen.map((i) => i.path)).then(done)}>
+            Delete…
+          </button>
           <button type="button" className="link" onClick={selection.clear}>
             Clear
           </button>

@@ -73,6 +73,16 @@ export function ModelPage({ id, partId, version }: { id: number; partId: number 
           >
             Unmark Model
           </button>
+          <button
+            type="button"
+            onClick={() =>
+              void actions.deleteToTrash([item.path]).then((ok) => {
+                if (ok) replaceRoute({ view: 'folder', path: parentOf(item.path) });
+              })
+            }
+          >
+            Delete…
+          </button>
         </div>
       </header>
       <div className="detail">
@@ -99,6 +109,19 @@ export function ModelPage({ id, partId, version }: { id: number; partId: number 
               </li>
             ))}
           </ul>
+          {selected && parts.length > 1 && (
+            <button
+              type="button"
+              className="link"
+              onClick={() =>
+                void actions.deleteToTrash([selected.path]).then((ok) => {
+                  if (ok) replaceRoute({ view: 'model', id, partId: null });
+                })
+              }
+            >
+              Delete {selected.partPath}…
+            </button>
+          )}
           {images.length > 0 && (
             <>
               <h3>Images</h3>

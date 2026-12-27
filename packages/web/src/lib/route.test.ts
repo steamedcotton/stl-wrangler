@@ -21,3 +21,9 @@ describe('routes', () => {
     }
   });
 });
+
+describe('trash route', () => {
+  it('round-trips', () => {
+    expect(parseRoute(routeHref({ view: 'trash' }))).toEqual({ view: 'trash' });
+  });
+});

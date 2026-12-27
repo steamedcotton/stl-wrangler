@@ -31,7 +31,7 @@ export function normalizeTag(input: string): string {
 }
 
 /** Deletes tags no Item uses any more. */
-function pruneTags(conn: Conn): void {
+export function pruneTags(conn: Conn): void {
   conn
     .delete(tags)
     .where(notExists(conn.select({ one: sql`1` }).from(itemTags).where(eq(itemTags.tagId, tags.id))))

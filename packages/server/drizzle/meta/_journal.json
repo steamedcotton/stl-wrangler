@@ -29,6 +29,13 @@
       "when": 1798402880964,
       "tag": "0003_prints",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798405482397,
+      "tag": "0004_trash",
+      "breakpoints": true
     }
   ]
 }

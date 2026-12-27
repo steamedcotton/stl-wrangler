@@ -57,9 +57,11 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
             ))}
           </ul>
           <footer>
-            <button type="button" onClick={() => close(open.resolve, false)}>
-              Cancel
-            </button>
+            {!open.notice && (
+              <button type="button" onClick={() => close(open.resolve, false)}>
+                Cancel
+              </button>
+            )}
             <button type="button" className="primary" autoFocus onClick={() => close(open.resolve, true)}>
               {open.confirmLabel}
             </button>

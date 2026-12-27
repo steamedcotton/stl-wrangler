@@ -86,6 +86,11 @@ export function FolderView({ path, version }: { path: string; version: number })
               Tag…
             </button>
           )}
+          {allItems && (
+            <button type="button" onClick={() => void actions.deleteToTrash(chosen.map((e) => e.path)).then(done)}>
+              Delete…
+            </button>
+          )}
           <button type="button" onClick={() => void actions.moveTo(chosen.map((e) => e.path)).then(done)}>
             Move to…
           </button>

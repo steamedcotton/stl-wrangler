@@ -58,7 +58,7 @@ it('0001 and 0002 carry existing data over: tags and photos to Items, names into
   // 0002 indexes the names of files that were already there.
   expect(sqlite.prepare('SELECT name FROM name_index ORDER BY name').all()).toEqual([{ name: 'elf.stl' }, { name: 'orc.stl' }]);
   // files.model_id keeps ON DELETE SET NULL.
-  const fk = sqlite.prepare("SELECT on_delete FROM pragma_foreign_key_list('files')").get();
+  const fk = sqlite.prepare("SELECT on_delete FROM pragma_foreign_key_list('files') WHERE \"from\" = 'model_id'").get();
   expect(fk).toEqual({ on_delete: 'SET NULL' });
 });
 
@@ -92,4 +92,21 @@ it('0003 rebuilds items without losing tags or photos', async () => {
     { from: 'cover_file_id', on_delete: 'SET NULL' },
     { from: 'cover_photo_id', on_delete: 'SET NULL' },
   ]);
+});
+
+it('0004 adds the Trash; deleting a trash entry deletes the records in it', () => {
+  const sqlite = new Database(':memory:');
+  sqlite.pragma('foreign_keys = ON');
+  migrate(drizzle(sqlite), { migrationsFolder });
+  for (const table of ['files', 'models']) {
+    const fk = sqlite.prepare(`SELECT on_delete FROM pragma_foreign_key_list('${table}') WHERE "from" = 'trash_id'`).get();
+    expect(fk).toEqual({ on_delete: 'CASCADE' });
+  }
+  sqlite.exec(`
+    INSERT INTO trash (id, kind, original_path, stored_name, trashed_at) VALUES (1, 'stl', 'orc.stl', 'x', 0);
+    INSERT INTO files (id, path, hash, size, mtime_ms, missing_since, trash_id) VALUES (1, '.stl-wrangler/trash/x/orc.stl', 'aa', 1, 1, 0, 1);
+    INSERT INTO items (file_id) VALUES (1);
+    DELETE FROM trash;
+  `);
+  expect(sqlite.prepare('SELECT (SELECT count(*) FROM files) + (SELECT count(*) FROM items) AS n').get()).toEqual({ n: 0 });
 });

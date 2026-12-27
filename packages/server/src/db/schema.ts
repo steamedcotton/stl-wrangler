@@ -18,6 +18,8 @@ export const models = sqliteTable('models', {
    * to. `settleModels` checks it once the watcher is idle.
    */
   relinkPath: text('relink_path'),
+  /** Set while the Model is in the Trash; `path` is then its place in the trash folder. */
+  trashId: integer('trash_id').references((): AnySQLiteColumn => trash.id, { onDelete: 'cascade' }),
 });
 
 /** One STL on disk. Belongs to a Model (a Part) or stands alone. */
@@ -36,6 +38,12 @@ export const files = sqliteTable(
      * file with the same hash shows up elsewhere, its metadata is re-linked.
      */
     missingSince: integer('missing_since', { mode: 'timestamp_ms' }),
+    /**
+     * Set while the file is in the Trash (on its own, or in a trashed Model).
+     * `path` is then its place in the trash folder and `missingSince` is set,
+     * so it counts as absent everywhere; but it is never re-linked.
+     */
+    trashId: integer('trash_id').references((): AnySQLiteColumn => trash.id, { onDelete: 'cascade' }),
     /** The Model this STL is a Part of; null for a Standalone STL. */
     modelId: integer('model_id').references((): AnySQLiteColumn => models.id, { onDelete: 'set null' }),
   },
@@ -102,4 +110,23 @@ export const photos = sqliteTable('photos', {
   /** The name the file had when it was uploaded. */
   originalName: text('original_name'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+/**
+ * Something deleted in the app: a Model, a Standalone STL or a Part. It sits
+ * in `<dataDir>/trash/<storedName>/` until restored or cleaned up. Its file
+ * and Model records point here (trash_id) and keep their tags and photos.
+ */
+export const trash = sqliteTable('trash', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  kind: text('kind', { enum: ['model', 'stl', 'part'] }).notNull(),
+  /** Where it was, library-relative. */
+  originalPath: text('original_path').notNull(),
+  /** Folder name inside `<dataDir>/trash/`. */
+  storedName: text('stored_name').notNull().unique(),
+  trashedAt: integer('trashed_at', { mode: 'timestamp_ms' }).notNull(),
+  /** For a Part: its Model, so it can go back into the Model's folder even if that moved. */
+  modelId: integer('model_id').references((): AnySQLiteColumn => models.id, { onDelete: 'set null' }),
+  /** For a Part: its path inside the Model's folder. */
+  partPath: text('part_path'),
 });

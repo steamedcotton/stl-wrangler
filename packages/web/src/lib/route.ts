@@ -5,11 +5,13 @@ import { useSyncExternalStore } from 'react';
 //   #/model/<id>[/part/<fileId>]
 //   #/stl/<fileId>          a Standalone STL
 //   #/items[?q=<query>]     All Items, or search results
+//   #/trash                 the Trash
 export type Route =
   | { view: 'folder'; path: string }
   | { view: 'model'; id: number; partId: number | null }
   | { view: 'stl'; id: number }
-  | { view: 'items'; query: string };
+  | { view: 'items'; query: string }
+  | { view: 'trash' };
 
 const ROOT: Route = { view: 'folder', path: '' };
 
@@ -32,6 +34,8 @@ export function parseRoute(hash: string): Route {
       return Number.isInteger(id) ? { view, id } : ROOT;
     case 'items':
       return { view, query: new URLSearchParams(search).get('q') ?? '' };
+    case 'trash':
+      return { view };
     default:
       return ROOT;
   }
@@ -48,6 +52,8 @@ export function routeHref(route: Route): string {
     case 'items':
       // encodeURIComponent, not URLSearchParams: '+' for spaces would be ambiguous to readers.
       return route.query === '' ? '#/items' : `#/items?q=${encodeURIComponent(route.query)}`;
+    case 'trash':
+      return '#/trash';
   }
 }
 

@@ -16,6 +16,7 @@ import { tagRoutes } from './routes/tags.js';
 import { thumbnailRoutes } from './routes/thumbnails.js';
 import { uploadRoutes } from './routes/uploads.js';
 import { printRoutes } from './routes/prints.js';
+import { trashRoutes } from './routes/trash.js';
 
 export interface AppOptions {
   db: Db;
@@ -51,6 +52,7 @@ export async function buildApp(opts: AppOptions) {
   await app.register(uploadRoutes, { ...ctx, events, uploads });
   await clearOrphanPhotos(ctx.db, ctx.dataDir);
   await app.register(printRoutes, { ...ctx, events });
+  await app.register(trashRoutes, { ...ctx, events });
   await app.register(eventRoutes, { events });
 
   if (existsSync(webDist)) {

@@ -92,7 +92,8 @@ export function reconcileMembership(conn: Conn, file: FileRow): void {
   if (file.modelId !== null) {
     const current = conn.select().from(models).where(eq(models.id, file.modelId)).get();
     // A Part of a Missing Model waits for settleModels to decide where the Model went.
-    if (current?.missingSince) return;
+    // A trashed Model isn't coming back on its own: the Part goes by where it is.
+    if (current?.missingSince && current.trashId === null) return;
   }
 
   const target = containingModel(conn, file.path)?.id ?? null;
@@ -224,7 +225,11 @@ function canMoveModelTo(conn: Conn, libraryRoot: string, folder: string): boolea
  */
 export function settleModels(db: Db, libraryRoot: string): void {
   db.transaction((tx) => {
-    const missing = tx.select().from(models).where(isNotNull(models.missingSince)).all();
+    const missing = tx
+      .select()
+      .from(models)
+      .where(and(isNotNull(models.missingSince), isNull(models.trashId)))
+      .all();
     for (const model of missing) {
       const present = tx
         .select()

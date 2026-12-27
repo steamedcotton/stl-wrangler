@@ -251,3 +251,43 @@ export interface CommitUploadResult {
   paths: string[];
   modelId: number | null;
 }
+
+/** Something in the Trash. */
+export interface TrashEntry {
+  id: number;
+  kind: 'model' | 'stl' | 'part';
+  name: string;
+  /** Where it was, library-relative. */
+  originalPath: string;
+  /** For a Part: the name of its Model. */
+  modelName: string | null;
+  /** When it was deleted, ms since the epoch. */
+  trashedAt: number;
+  /** Bytes of STLs in it. */
+  size: number;
+  stlCount: number;
+  coverUrl: string | null;
+}
+
+/** POST /api/trash: library paths of Models, Standalone STLs or Parts. */
+export interface TrashRequest {
+  paths: string[];
+  preview?: boolean;
+}
+
+/** POST /api/trash/:id/restore. */
+export interface RestoreResult {
+  /** Where it went back to. */
+  path: string;
+  warnings: string[];
+}
+
+/** What Clean-up deletes for good (GET: what it would; POST: what it did). */
+export interface CleanupSummary {
+  trashEntries: number;
+  trashBytes: number;
+  /** STLs Missing for longer than `missingDays`. */
+  missingStls: number;
+  missingModels: number;
+  missingDays: number;
+}

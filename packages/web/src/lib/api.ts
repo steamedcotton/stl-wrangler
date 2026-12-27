@@ -1,5 +1,8 @@
 import type {
+  CleanupSummary,
   CommitUploadRequest,
+  RestoreResult,
+  TrashEntry,
   CoverChoice,
   PrintPhoto,
   CommitUploadResult,
@@ -101,6 +104,11 @@ export const api = {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ cover }),
     }),
+  trash: (paths: string[], preview: boolean) => postJson<OperationResult>('/api/trash', { paths, preview }),
+  trashList: () => getJson<TrashEntry[]>('/api/trash'),
+  restore: (id: number) => postJson<RestoreResult>(`/api/trash/${id}/restore`, {}),
+  cleanupSummary: () => getJson<CleanupSummary>('/api/cleanup'),
+  cleanUp: () => postJson<CleanupSummary>('/api/cleanup', {}),
   tags: () => getJson<TagCount[]>('/api/tags'),
   tagItems: (items: number[], add: string[], remove: string[]) =>
     postJson<TagItemsResult>('/api/items/tags', { items, add, remove }),
