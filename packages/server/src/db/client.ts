@@ -5,6 +5,9 @@ import { fileURLToPath } from 'node:url';
 import * as schema from './schema.js';
 
 export type Db = ReturnType<typeof openDb>;
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+/** The database or a transaction on it: domain helpers accept either. */
+export type Conn = Db | Tx;
 
 // Resolves to packages/server/drizzle from both src/db (tsx) and dist/db (built).
 const migrationsFolder = fileURLToPath(new URL('../../drizzle', import.meta.url));

@@ -20,3 +20,10 @@ export interface HealthResponse {
   ok: true;
   libraryRoot: string;
 }
+
+/** STLs with identical contents at different paths. */
+export interface DuplicateGroup {
+  hash: string;
+  /** Two or more, sorted by path. */
+  files: LibraryFile[];
+}

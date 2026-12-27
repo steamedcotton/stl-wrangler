@@ -1,8 +1,10 @@
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
+import { existsSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import type { Db } from '../db/client.js';
-import { files } from '../db/schema.js';
+import { files, models } from '../db/schema.js';
 import { hashFile } from './hash.js';
+import { noteMovedPart, reconcileMembership } from './models.js';
 import { toAbsolute } from './paths.js';
 
 // Brings the database in line with the disk, one file at a time. Called for
@@ -16,33 +18,44 @@ export async function fileSeen(db: Db, libraryRoot: string, relPath: string): Pr
   const existing = db.select().from(files).where(eq(files.path, relPath)).get();
 
   if (existing && existing.size === st.size && existing.mtimeMs === Math.trunc(st.mtimeMs) && existing.hash) {
-    if (existing.missingSince) {
-      db.update(files).set({ missingSince: null }).where(eq(files.id, existing.id)).run();
-    }
+    db.transaction((tx) => {
+      if (existing.missingSince) {
+        tx.update(files).set({ missingSince: null }).where(eq(files.id, existing.id)).run();
+      }
+      reconcileMembership(tx, { ...existing, missingSince: null });
+    });
     return;
   }
 
   const hash = await hashFile(abs);
   const fields = { hash, size: st.size, mtimeMs: Math.trunc(st.mtimeMs), missingSince: null };
 
-  if (existing) {
-    db.update(files).set(fields).where(eq(files.id, existing.id)).run();
-    return;
-  }
+  db.transaction((tx) => {
+    if (existing) {
+      tx.update(files).set(fields).where(eq(files.id, existing.id)).run();
+      reconcileMembership(tx, { ...existing, ...fields });
+      return;
+    }
 
-  // New path. If a missing record has the same contents, the file was moved
-  // outside the app: move that record here so its tags and photos follow.
-  const moved = db
-    .select()
-    .from(files)
-    .where(and(eq(files.hash, hash), isNotNull(files.missingSince)))
-    .get();
-  if (moved) {
-    db.update(files).set({ ...fields, path: relPath }).where(eq(files.id, moved.id)).run();
-    return;
-  }
+    // New path. If a missing record has the same contents, the file was moved
+    // outside the app: move that record here so its tags and photos follow.
+    // With several candidates, the most recently missing one is the likeliest.
+    const moved = tx
+      .select()
+      .from(files)
+      .where(and(eq(files.hash, hash), isNotNull(files.missingSince)))
+      .orderBy(desc(files.missingSince), desc(files.id))
+      .get();
+    if (moved) {
+      if (moved.modelId !== null) noteMovedPart(tx, moved.modelId, moved.path, relPath);
+      tx.update(files).set({ ...fields, path: relPath }).where(eq(files.id, moved.id)).run();
+      reconcileMembership(tx, { ...moved, ...fields, path: relPath });
+      return;
+    }
 
-  db.insert(files).values({ ...fields, path: relPath }).run();
+    const row = tx.insert(files).values({ ...fields, path: relPath }).returning().get();
+    reconcileMembership(tx, row);
+  });
 }
 
 /**
@@ -51,4 +64,26 @@ export async function fileSeen(db: Db, libraryRoot: string, relPath: string): Pr
  */
 export function fileGone(db: Db, relPath: string, now = new Date()): void {
   db.update(files).set({ missingSince: now }).where(eq(files.path, relPath)).run();
+}
+
+/**
+ * Marks as Missing every file and Model that vanished while the app wasn't
+ * running. Run before the watcher's initial scan: the scan only reports what
+ * exists, and a moved file can only re-link to a record already Missing.
+ */
+export function markVanished(db: Db, libraryRoot: string, now = new Date()): void {
+  db.transaction((tx) => {
+    const present = tx.select({ id: files.id, path: files.path }).from(files).where(isNull(files.missingSince)).all();
+    for (const f of present) {
+      if (!existsSync(toAbsolute(libraryRoot, f.path))) {
+        tx.update(files).set({ missingSince: now }).where(eq(files.id, f.id)).run();
+      }
+    }
+    const presentModels = tx.select().from(models).where(isNull(models.missingSince)).all();
+    for (const m of presentModels) {
+      if (!existsSync(toAbsolute(libraryRoot, m.path))) {
+        tx.update(models).set({ missingSince: now }).where(eq(models.id, m.id)).run();
+      }
+    }
+  });
 }

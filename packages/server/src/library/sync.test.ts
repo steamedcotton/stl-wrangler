@@ -1,11 +1,11 @@
-import { eq } from 'drizzle-orm';
-import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rename, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDb, type Db } from '../db/client.js';
-import { fileTags, files, tags } from '../db/schema.js';
-import { fileGone, fileSeen } from './sync.js';
+import { files, items } from '../db/schema.js';
+import { fileGone, fileSeen, markVanished } from './sync.js';
+import { addTag, fileByPath, put, tagNames } from './test-utils.js';
 
 let root: string;
 let db: Db;
@@ -20,21 +20,21 @@ afterEach(async () => {
 });
 
 describe('fileSeen', () => {
-  it('creates a record with a hash for a new file', async () => {
-    await writeFile(path.join(root, 'cube.stl'), 'solid cube');
+  it('creates a record with a hash and an Item for a new file', async () => {
+    await put(root, 'cube.stl', 'solid cube');
     await fileSeen(db, root, 'cube.stl');
 
     const row = db.select().from(files).get();
-    expect(row).toMatchObject({ path: 'cube.stl', size: 10, missingSince: null });
+    expect(row).toMatchObject({ path: 'cube.stl', size: 10, missingSince: null, modelId: null });
     expect(row?.hash).toMatch(/^[0-9a-f]{16}$/);
+    expect(db.select().from(items).all()).toEqual([expect.objectContaining({ fileId: row!.id, modelId: null })]);
   });
 
   it('re-links metadata when a file is moved outside the app', async () => {
-    await writeFile(path.join(root, 'orc.stl'), 'solid orc');
+    await put(root, 'orc.stl', 'solid orc');
     await fileSeen(db, root, 'orc.stl');
-    const original = db.select().from(files).get()!;
-    const tag = db.insert(tags).values({ name: 'miniature' }).returning().get();
-    db.insert(fileTags).values({ fileId: original.id, tagId: tag.id }).run();
+    const original = fileByPath(db, 'orc.stl');
+    addTag(db, { fileId: original.id }, 'miniature');
 
     // What the watcher reports for a move: unlink, then add at the new path.
     await rename(path.join(root, 'orc.stl'), path.join(root, 'orc-renamed.stl'));
@@ -44,12 +44,29 @@ describe('fileSeen', () => {
     const rows = db.select().from(files).all();
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ id: original.id, path: 'orc-renamed.stl', missingSince: null });
-    expect(db.select().from(fileTags).where(eq(fileTags.fileId, original.id)).all()).toHaveLength(1);
+    expect(tagNames(db, { fileId: original.id })).toEqual(['miniature']);
+  });
+
+  it('re-links the most recently Missing record when several have the same contents', async () => {
+    await put(root, 'old.stl', 'same');
+    await put(root, 'recent.stl', 'same');
+    await fileSeen(db, root, 'old.stl');
+    await fileSeen(db, root, 'recent.stl');
+    await rm(path.join(root, 'old.stl'));
+    await rm(path.join(root, 'recent.stl'));
+    fileGone(db, 'old.stl', new Date(1000));
+    fileGone(db, 'recent.stl', new Date(2000));
+    const recentId = fileByPath(db, 'recent.stl').id;
+
+    await put(root, 'back.stl', 'same');
+    await fileSeen(db, root, 'back.stl');
+
+    expect(fileByPath(db, 'back.stl').id).toBe(recentId);
   });
 
   it('does not steal the record of a file that still exists', async () => {
-    await writeFile(path.join(root, 'a.stl'), 'same');
-    await writeFile(path.join(root, 'b.stl'), 'same');
+    await put(root, 'a.stl', 'same');
+    await put(root, 'b.stl', 'same');
     await fileSeen(db, root, 'a.stl');
     await fileSeen(db, root, 'b.stl');
 
@@ -59,10 +76,38 @@ describe('fileSeen', () => {
 
 describe('fileGone', () => {
   it('keeps the record but marks it missing', async () => {
-    await writeFile(path.join(root, 'cube.stl'), 'solid cube');
+    await put(root, 'cube.stl', 'solid cube');
     await fileSeen(db, root, 'cube.stl');
     fileGone(db, 'cube.stl');
 
     expect(db.select().from(files).get()?.missingSince).toBeInstanceOf(Date);
+  });
+});
+
+describe('markVanished', () => {
+  it('lets a file moved while the app was closed re-link on the next scan', async () => {
+    await put(root, 'orc.stl', 'solid orc');
+    await fileSeen(db, root, 'orc.stl');
+    const original = fileByPath(db, 'orc.stl');
+    addTag(db, { fileId: original.id }, 'miniature');
+
+    // App closed; file moved; app starts. The scan reports only the new path.
+    await put(root, 'minis/orc.stl', 'solid orc');
+    await rm(path.join(root, 'orc.stl'));
+    markVanished(db, root);
+    await fileSeen(db, root, 'minis/orc.stl');
+
+    expect(db.select().from(files).all()).toEqual([
+      expect.objectContaining({ id: original.id, path: 'minis/orc.stl', missingSince: null }),
+    ]);
+    expect(tagNames(db, { fileId: original.id })).toEqual(['miniature']);
+  });
+
+  it('leaves files that are still on disk alone', async () => {
+    await put(root, 'cube.stl', 'solid cube');
+    await fileSeen(db, root, 'cube.stl');
+    markVanished(db, root);
+
+    expect(fileByPath(db, 'cube.stl').missingSince).toBeNull();
   });
 });

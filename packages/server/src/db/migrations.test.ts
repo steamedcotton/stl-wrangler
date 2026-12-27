@@ -1,0 +1,61 @@
+import Database from 'better-sqlite3';
+import { drizzle } from 'drizzle-orm/better-sqlite3';
+import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+
+const migrationsFolder = fileURLToPath(new URL('../../drizzle', import.meta.url));
+let tmp: string;
+
+beforeEach(async () => {
+  tmp = await mkdtemp(path.join(tmpdir(), 'stl-wrangler-migrations-'));
+});
+
+afterEach(async () => {
+  await rm(tmp, { recursive: true, force: true });
+});
+
+/** A copy of the migrations folder holding only the first `n` migrations. */
+async function firstMigrations(n: number): Promise<string> {
+  const dir = path.join(tmp, `first-${n}`);
+  await cp(migrationsFolder, dir, { recursive: true });
+  const journalPath = path.join(dir, 'meta', '_journal.json');
+  const journal = JSON.parse(await readFile(journalPath, 'utf8')) as { entries: unknown[] };
+  journal.entries = journal.entries.slice(0, n);
+  await writeFile(journalPath, JSON.stringify(journal));
+  return dir;
+}
+
+it('0001 moves existing tags and photos from files to Items', async () => {
+  const sqlite = new Database(':memory:');
+  sqlite.pragma('foreign_keys = ON');
+  const db = drizzle(sqlite);
+  migrate(db, { migrationsFolder: await firstMigrations(1) });
+  sqlite.exec(`
+    INSERT INTO files (id, path, hash, size, mtime_ms) VALUES (1, 'orc.stl', 'aa', 1, 1), (2, 'elf.stl', 'bb', 1, 1);
+    INSERT INTO tags (id, name) VALUES (1, 'miniature');
+    INSERT INTO file_tags (file_id, tag_id) VALUES (1, 1);
+    INSERT INTO photos (file_id, stored_name, created_at) VALUES (1, 'painted.jpg', 0);
+  `);
+
+  migrate(db, { migrationsFolder });
+
+  const tagged = sqlite
+    .prepare(
+      `SELECT f.path, t.name FROM item_tags it JOIN items i ON i.id = it.item_id
+       JOIN files f ON f.id = i.file_id JOIN tags t ON t.id = it.tag_id`,
+    )
+    .all();
+  expect(tagged).toEqual([{ path: 'orc.stl', name: 'miniature' }]);
+  const photographed = sqlite
+    .prepare('SELECT f.path, p.stored_name FROM photos p JOIN items i ON i.id = p.item_id JOIN files f ON f.id = i.file_id')
+    .all();
+  expect(photographed).toEqual([{ path: 'orc.stl', stored_name: 'painted.jpg' }]);
+  expect(sqlite.prepare('SELECT count(*) AS n FROM items').get()).toEqual({ n: 2 });
+  // files.model_id keeps ON DELETE SET NULL.
+  const fk = sqlite.prepare("SELECT on_delete FROM pragma_foreign_key_list('files')").get();
+  expect(fk).toEqual({ on_delete: 'SET NULL' });
+});

@@ -20,3 +20,8 @@ export function toAbsolute(libraryRoot: string, relPath: string): string {
   }
   return abs;
 }
+
+/** True if library-relative `relPath` is strictly inside folder `folder` ('' is the library root). */
+export function isInside(relPath: string, folder: string): boolean {
+  return folder === '' ? relPath !== '' : relPath.startsWith(folder + '/');
+}

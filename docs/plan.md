@@ -28,8 +28,8 @@ Vocabulary is defined in [GLOSSARY.md](../GLOSSARY.md). Key decisions are in [do
 
 ## Milestones
 
-### 0. Domain foundation (server only)
-- Schema: `models` (folder path, missingSince, cover), `items` (a Model or a Standalone STL), and tags and photos moved from files to items. Files get a nullable `modelId`. Add trash records with the original path.
+### 0. Domain foundation (server only) ✅
+- Schema: `models` (folder path, missingSince), `items` (a Model or a Standalone STL), and tags and photos moved from files to items. Files get a nullable `modelId`. The cover columns wait for Milestone 6, and the trash table for Milestone 7, so each is designed alongside its behavior.
 - Make `library/sync.ts` follow the boundary-crossing rules and Model re-linking. Make re-linking pick the most recently Missing record.
 - Detect Duplicates with a query grouped by hash.
 - Tests for every rule above, using `openDb(':memory:')` and `app.inject()`.

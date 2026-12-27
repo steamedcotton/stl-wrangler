@@ -1,9 +1,26 @@
-import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { sql } from 'drizzle-orm';
+import { check, index, integer, primaryKey, sqliteTable, text, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 
-// The filesystem is the source of truth for which files exist and where.
-// These tables only hold what the filesystem can't, keyed so that metadata
-// follows a file when it moves (see `hash` and `missingSince`).
+// The filesystem is the source of truth for which files and folders exist and
+// where. These tables only hold what the filesystem can't, keyed so that
+// metadata follows a file when it moves (see `hash` and `missingSince`).
+// Vocabulary (Model, Part, Item, Missing, ...) is defined in GLOSSARY.md.
 
+/** A folder the user marked as one printable thing. Its STLs are its Parts. */
+export const models = sqliteTable('models', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  /** Folder path relative to the library root, forward slashes, no trailing slash. */
+  path: text('path').notNull().unique(),
+  /** Set when the folder disappears from disk. Kept so the Model can be re-linked. */
+  missingSince: integer('missing_since', { mode: 'timestamp_ms' }),
+  /**
+   * While the Model is Missing: the folder its re-linked Parts imply it moved
+   * to. `settleModels` checks it once the watcher is idle.
+   */
+  relinkPath: text('relink_path'),
+});
+
+/** One STL on disk. Belongs to a Model (a Part) or stands alone. */
 export const files = sqliteTable(
   'files',
   {
@@ -19,8 +36,28 @@ export const files = sqliteTable(
      * file with the same hash shows up elsewhere, its metadata is re-linked.
      */
     missingSince: integer('missing_since', { mode: 'timestamp_ms' }),
+    /** The Model this STL is a Part of; null for a Standalone STL. */
+    modelId: integer('model_id').references((): AnySQLiteColumn => models.id, { onDelete: 'set null' }),
   },
-  (t) => [index('files_hash_idx').on(t.hash)],
+  (t) => [index('files_hash_idx').on(t.hash), index('files_model_idx').on(t.modelId)],
+);
+
+/**
+ * What carries tags and print photos: exactly one of a Model or a Standalone
+ * STL. Parts have no Item of their own.
+ */
+export const items = sqliteTable(
+  'items',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    modelId: integer('model_id')
+      .unique()
+      .references(() => models.id, { onDelete: 'cascade' }),
+    fileId: integer('file_id')
+      .unique()
+      .references(() => files.id, { onDelete: 'cascade' }),
+  },
+  (t) => [check('items_one_target', sql`(${t.modelId} IS NULL) <> (${t.fileId} IS NULL)`)],
 );
 
 export const tags = sqliteTable('tags', {
@@ -29,25 +66,25 @@ export const tags = sqliteTable('tags', {
   name: text('name').notNull().unique(),
 });
 
-export const fileTags = sqliteTable(
-  'file_tags',
+export const itemTags = sqliteTable(
+  'item_tags',
   {
-    fileId: integer('file_id')
+    itemId: integer('item_id')
       .notNull()
-      .references(() => files.id, { onDelete: 'cascade' }),
+      .references(() => items.id, { onDelete: 'cascade' }),
     tagId: integer('tag_id')
       .notNull()
       .references(() => tags.id, { onDelete: 'cascade' }),
   },
-  (t) => [primaryKey({ columns: [t.fileId, t.tagId] })],
+  (t) => [primaryKey({ columns: [t.itemId, t.tagId] })],
 );
 
 /** Photos of real-world prints. Image files live in `<dataDir>/photos/`. */
 export const photos = sqliteTable('photos', {
   id: integer('id').primaryKey({ autoIncrement: true }),
-  fileId: integer('file_id')
+  itemId: integer('item_id')
     .notNull()
-    .references(() => files.id, { onDelete: 'cascade' }),
+    .references(() => items.id, { onDelete: 'cascade' }),
   /** File name inside `<dataDir>/photos/`. */
   storedName: text('stored_name').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),

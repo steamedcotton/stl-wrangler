@@ -4,4 +4,4 @@ A folder becomes a Model only when the user marks it. Inferring Models from fold
 
 ## Consequences
 
-When a Model folder is moved outside the app, nothing on disk says it was a Model. The Model is re-linked indirectly: its Parts re-link by content hash as usual, and when all of a Model's Parts reappear under one new folder, the Model's path moves to that folder. A Model whose Parts end up scattered stays Missing.
+When a Model folder is moved outside the app, nothing on disk says it was a Model. The Model is re-linked indirectly. Its Parts re-link by content hash as usual, and each re-linked Part implies a new folder: its new path minus its position inside the Model. Once the watcher is idle, if every present Part sits under that folder, the Model moves there. If the Parts are scattered, they become Standalone STLs and the Model stays Missing.
