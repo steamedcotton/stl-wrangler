@@ -5,6 +5,8 @@ import type {
   OperationResult,
   SearchResponse,
   StlDetail,
+  TagCount,
+  TagItemsResult,
   ThumbnailJob,
 } from '@stl-wrangler/shared';
 
@@ -42,6 +44,9 @@ export const api = {
     postJson<OperationResult>('/api/rename', { path, name, preview }),
   markModels: (folders: string[], preview: boolean) => postJson<OperationResult>('/api/models', { folders, preview }),
   unmarkModel: (id: number, preview: boolean) => postJson<OperationResult>(`/api/models/${id}/unmark`, { preview }),
+  tags: () => getJson<TagCount[]>('/api/tags'),
+  tagItems: (items: number[], add: string[], remove: string[]) =>
+    postJson<TagItemsResult>('/api/items/tags', { items, add, remove }),
   async uploadThumbnail(hash: string, png: Blob): Promise<void> {
     const res = await fetch(`/api/thumbnails/${hash}`, {
       method: 'PUT',

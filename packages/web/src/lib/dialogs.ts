@@ -23,11 +23,23 @@ export interface PickFolderOptions {
   moving: string[];
 }
 
+export interface TagTarget {
+  id: number;
+  name: string;
+  tags: string[];
+}
+export interface TagChanges {
+  add: string[];
+  remove: string[];
+}
+
 export interface DialogsApi {
   prompt(options: PromptOptions): Promise<string | null>;
   confirm(options: ConfirmOptions): Promise<boolean>;
   pickFolder(options: PickFolderOptions): Promise<string | null>;
   error(message: string): Promise<void>;
+  /** Edit the tags of one or many Items. Resolves with what to change, or null. */
+  editTags(items: TagTarget[]): Promise<TagChanges | null>;
 }
 
 export const DialogsContext = createContext<DialogsApi | null>(null);

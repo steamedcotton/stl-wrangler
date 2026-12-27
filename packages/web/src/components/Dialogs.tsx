@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Modal } from './Modal';
+import { TagEditor } from './TagEditor';
 import {
   DialogsContext,
   type ConfirmOptions,
   type DialogsApi,
   type PickFolderOptions,
   type PromptOptions,
+  type TagChanges,
+  type TagTarget,
 } from '../lib/dialogs';
 import { api } from '../lib/api';
 import { baseName, isAtOrInside, parentOf } from '../lib/paths';
@@ -17,7 +21,8 @@ type Open =
   | ({ kind: 'prompt'; resolve: (v: string | null) => void } & PromptOptions)
   | ({ kind: 'confirm'; resolve: (v: boolean) => void } & ConfirmOptions)
   | ({ kind: 'pick'; resolve: (v: string | null) => void } & PickFolderOptions)
-  | { kind: 'error'; message: string; resolve: () => void };
+  | { kind: 'error'; message: string; resolve: () => void }
+  | { kind: 'tags'; items: TagTarget[]; resolve: (v: TagChanges | null) => void };
 
 export function DialogsProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState<Open | null>(null);
@@ -28,6 +33,7 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
       confirm: (o) => new Promise((resolve) => setOpen({ kind: 'confirm', ...o, resolve })),
       pickFolder: (o) => new Promise((resolve) => setOpen({ kind: 'pick', ...o, resolve })),
       error: (message) => new Promise((resolve) => setOpen({ kind: 'error', message, resolve })),
+      editTags: (items) => new Promise((resolve) => setOpen({ kind: 'tags', items, resolve })),
     }),
     [],
   );
@@ -60,6 +66,7 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
           </footer>
         </Modal>
       )}
+      {open?.kind === 'tags' && <TagEditor items={open.items} onDone={(v) => close(open.resolve, v)} />}
       {open?.kind === 'pick' && <FolderPicker {...open} onDone={(v) => close(open.resolve, v)} />}
       {open?.kind === 'error' && (
         <Modal title="That didn’t work" onCancel={() => close(open.resolve, undefined)}>
@@ -72,30 +79,6 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
         </Modal>
       )}
     </DialogsContext>
-  );
-}
-
-/** A native <dialog> shown modally: Escape cancels, focus is trapped. */
-function Modal({ title, onCancel, children }: { title: string; onCancel: () => void; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current;
-    dialog?.showModal();
-    return () => dialog?.close();
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      className="modal"
-      aria-label={title}
-      onCancel={(e) => {
-        e.preventDefault();
-        onCancel();
-      }}
-    >
-      <h2>{title}</h2>
-      {children}
-    </dialog>
   );
 }
 

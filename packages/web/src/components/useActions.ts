@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { api } from '../lib/api';
 import { baseName } from '../lib/paths';
 import { useRefresh } from '../lib/refresh';
-import { useDialogs, type DialogsApi } from '../lib/dialogs';
+import { useDialogs, type DialogsApi, type TagTarget } from '../lib/dialogs';
 
 // What the user can do to the library. Each action asks for what it needs,
 // previews it, asks the user to confirm if the server has warnings, runs it,
@@ -87,6 +87,23 @@ export function useActions() {
           confirmLabel: 'Mark',
           run: (preview) => api.markModels(folders, preview),
         });
+      },
+
+      async editTags(items: TagTarget[]): Promise<boolean> {
+        const changes = await dialogs.editTags(items);
+        if (changes === null) return false;
+        try {
+          await api.tagItems(
+            items.map((i) => i.id),
+            changes.add,
+            changes.remove,
+          );
+          refresh();
+          return true;
+        } catch (err) {
+          await dialogs.error(message(err));
+          return false;
+        }
       },
 
       async unmarkModel(id: number, name: string): Promise<boolean> {

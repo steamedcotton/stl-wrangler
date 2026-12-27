@@ -1,6 +1,7 @@
 import { api } from '../lib/api';
 import { parentOf } from '../lib/paths';
 import { formatBytes } from '../lib/format';
+import { TagList } from './TagList';
 import { useFetch } from '../lib/useFetch';
 import { Breadcrumbs } from './Breadcrumbs';
 import { StlViewer } from './StlViewer';
@@ -20,14 +21,11 @@ export function StlPage({ id, version }: { id: number; version: number }) {
       <header className="detail-header">
         <h2>{item.name}</h2>
         <span className="card-meta">{formatBytes(item.size)}</span>
-        {item.tags.length > 0 && (
-          <ul className="tags">
-            {item.tags.map((t) => (
-              <li key={t}>#{t}</li>
-            ))}
-          </ul>
-        )}
+        <TagList tags={item.tags} links />
         <div className="toolbar inline">
+          <button type="button" onClick={() => void actions.editTags([item])}>
+            Edit tags
+          </button>
           <button type="button" onClick={() => void actions.rename(item.path)}>
             Rename
           </button>

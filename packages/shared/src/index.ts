@@ -158,3 +158,21 @@ export interface MarkModelsRequest {
 export interface UnmarkModelRequest {
   preview?: boolean;
 }
+
+export interface TagCount {
+  /** Without the leading '#'. */
+  name: string;
+  /** Present Items that have it. */
+  count: number;
+}
+
+export interface TagItemsRequest {
+  /** Item ids (ItemSummary.id). */
+  items: number[];
+  add?: string[];
+  remove?: string[];
+}
+
+export interface TagItemsResult {
+  items: { id: number; tags: string[] }[];
+}

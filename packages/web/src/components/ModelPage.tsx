@@ -2,6 +2,7 @@ import type { Part } from '@stl-wrangler/shared';
 import { api } from '../lib/api';
 import { parentOf } from '../lib/paths';
 import { formatBytes } from '../lib/format';
+import { TagList } from './TagList';
 import { replaceRoute, routeHref } from '../lib/route';
 import { useFetch } from '../lib/useFetch';
 import { useThumbnailFocus } from '../thumbnails/focus';
@@ -32,14 +33,11 @@ export function ModelPage({ id, partId, version }: { id: number; partId: number 
         <span className="card-meta">
           {item.partCount} {item.partCount === 1 ? 'part' : 'parts'} · {formatBytes(item.size)}
         </span>
-        {item.tags.length > 0 && (
-          <ul className="tags">
-            {item.tags.map((t) => (
-              <li key={t}>#{t}</li>
-            ))}
-          </ul>
-        )}
+        <TagList tags={item.tags} links />
         <div className="toolbar inline">
+          <button type="button" onClick={() => void actions.editTags([item])}>
+            Edit tags
+          </button>
           <button type="button" onClick={() => void actions.rename(item.path)}>
             Rename
           </button>

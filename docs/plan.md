@@ -21,7 +21,7 @@ Vocabulary is defined in [GLOSSARY.md](../GLOSSARY.md). Key decisions are in [do
   - Clean-up asks for confirmation, shows the total size, deletes the trash for good, and forgets STLs that have been Missing for more than 30 days.
 - **Missing:** records are kept so that moves made outside the app re-link. If several Missing records have the same hash, the most recently Missing one is re-linked. A Model re-links when all of its Parts reappear under one new folder.
 - **Covers:** the first image in the Model folder, else the Thumbnail of its largest Part. "Set as cover" accepts any Part Thumbnail, folder image or Print Photo.
-- **Tags:** flat and lowercase, using `[a-z0-9-]`. A tag is created the first time it's used and disappears when no Item uses it.
+- **Tags:** flat and lowercase: letters (any script), digits and `-`. What the user types is normalized (`#Dungeons & Dragons` → `dungeons-dragons`). A tag is created the first time it's used and disappears when no Item uses it.
 - **Search:** plain words match Model, Standalone STL and Part names. A Part match shows its Model with "matched: …". `#tag` terms filter by tag, and the two can be combined.
 - **Views:** the folder view is home. Search and tag filters show results in the All Items view. A Model page shows its Parts, folder images and Print Photos.
 - **Uploads:** drop `.stl` files into the current folder, or use "Upload as new Model" (files plus a name).
@@ -53,7 +53,7 @@ Vocabulary is defined in [GLOSSARY.md](../GLOSSARY.md). Key decisions are in [do
 - Mark and unmark Model, with the warnings.
 - Checkbox multi-select, bulk move and bulk mark.
 
-### 4. Tag
+### 4. Tag ✅
 - Add and remove tags on one Item or many. Autocomplete from existing tags.
 - `#tag` filters in search.
 

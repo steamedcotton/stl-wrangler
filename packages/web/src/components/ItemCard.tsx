@@ -1,5 +1,6 @@
 import type { FolderSummary, ItemSummary } from '@stl-wrangler/shared';
 import { formatBytes } from '../lib/format';
+import { TagList } from './TagList';
 import { routeHref } from '../lib/route';
 
 function itemHref(item: ItemSummary): string {
@@ -37,13 +38,7 @@ export function ItemCard({ item, matchedParts = [] }: { item: ItemSummary; match
             {matchedParts.length > 1 && ` +${matchedParts.length - 1}`}
           </div>
         )}
-        {item.tags.length > 0 && (
-          <ul className="tags">
-            {item.tags.map((t) => (
-              <li key={t}>#{t}</li>
-            ))}
-          </ul>
-        )}
+        <TagList tags={item.tags} />
       </div>
     </a>
   );

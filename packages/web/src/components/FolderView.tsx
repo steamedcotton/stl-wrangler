@@ -1,3 +1,4 @@
+import type { ItemSummary } from '@stl-wrangler/shared';
 import { useEffect } from 'react';
 import { api } from '../lib/api';
 import { replaceRoute } from '../lib/route';
@@ -14,6 +15,8 @@ interface Entry {
   name: string;
   kind: 'folder' | 'model' | 'stl';
   modelId: number | null;
+  /** Set for Models and STLs; folders aren't Items. */
+  item?: ItemSummary;
 }
 
 export function FolderView({ path, version }: { path: string; version: number }) {
@@ -29,7 +32,7 @@ export function FolderView({ path, version }: { path: string; version: number })
 
   const entries: Entry[] = [
     ...(data?.folders ?? []).map((f) => ({ path: f.path, name: f.name, kind: 'folder' as const, modelId: null })),
-    ...(data?.items ?? []).map((i) => ({ path: i.path, name: i.name, kind: i.kind, modelId: i.modelId })),
+    ...(data?.items ?? []).map((i) => ({ path: i.path, name: i.name, kind: i.kind, modelId: i.modelId, item: i })),
   ];
   const selection = useSelection(path, entries.map((e) => e.path));
   const chosen = entries.filter((e) => selection.isSelected(e.path));
@@ -49,6 +52,8 @@ export function FolderView({ path, version }: { path: string; version: number })
   const done = (changed: boolean) => changed && selection.clear();
   const only = chosen.length === 1 ? chosen[0] : undefined;
   const allFolders = selecting && chosen.every((e) => e.kind === 'folder');
+  const chosenItems = chosen.flatMap((e) => (e.item ? [e.item] : []));
+  const allItems = selecting && chosenItems.length === chosen.length;
 
   return (
     <section className="page">
@@ -72,6 +77,11 @@ export function FolderView({ path, version }: { path: string; version: number })
       {selecting && (
         <div className="action-bar" role="toolbar" aria-label="Selection">
           <span>{chosen.length} selected</span>
+          {allItems && (
+            <button type="button" onClick={() => void actions.editTags(chosenItems).then(done)}>
+              Tag…
+            </button>
+          )}
           <button type="button" onClick={() => void actions.moveTo(chosen.map((e) => e.path)).then(done)}>
             Move to…
           </button>
