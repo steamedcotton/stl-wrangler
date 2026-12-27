@@ -1,3 +1,4 @@
+import { DomainError } from './errors.js';
 import path from 'node:path';
 
 export function isStl(p: string): boolean {
@@ -16,7 +17,36 @@ export function toRelative(libraryRoot: string, absPath: string): string {
 export function toAbsolute(libraryRoot: string, relPath: string): string {
   const abs = path.resolve(libraryRoot, relPath);
   if (abs !== libraryRoot && !abs.startsWith(libraryRoot + path.sep)) {
-    throw new Error(`Path escapes the library: ${relPath}`);
+    throw new DomainError(`Path escapes the library: ${relPath}`);
   }
   return abs;
+}
+
+/** True if library-relative `relPath` is strictly inside folder `folder` ('' is the library root). */
+export function isInside(relPath: string, folder: string): boolean {
+  return folder === '' ? relPath !== '' : relPath.startsWith(folder + '/');
+}
+
+/** True for a library-relative path in canonical form: no '.', '..', '//', or leading/trailing '/'. */
+export function isNormalized(relPath: string): boolean {
+  if (relPath === '') return true;
+  return (
+    path.posix.normalize(relPath) === relPath &&
+    !relPath.startsWith('/') &&
+    !relPath.endsWith('/') &&
+    relPath !== '.' &&
+    !relPath.startsWith('../') &&
+    relPath !== '..'
+  );
+}
+
+/** The folder containing `relPath` ('' for the library root). */
+export function parentOf(relPath: string): string {
+  const i = relPath.lastIndexOf('/');
+  return i === -1 ? '' : relPath.slice(0, i);
+}
+
+/** `folder/name`, or just `name` in the library root. */
+export function joinPath(folder: string, name: string): string {
+  return folder === '' ? name : `${folder}/${name}`;
 }
