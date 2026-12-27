@@ -1,13 +1,14 @@
 import { api } from '../lib/api';
+import { parentOf } from '../lib/paths';
 import { formatBytes } from '../lib/format';
 import { useFetch } from '../lib/useFetch';
 import { Breadcrumbs } from './Breadcrumbs';
 import { StlViewer } from './StlViewer';
-
-const parentOf = (p: string) => p.split('/').slice(0, -1).join('/');
+import { useActions } from './useActions';
 
 export function StlPage({ id, version }: { id: number; version: number }) {
   const { data, error } = useFetch(`stl:${id}`, version, () => api.stl(id));
+  const actions = useActions();
 
   if (error) return <p className="error page">{error}</p>;
   if (!data) return null;
@@ -26,6 +27,14 @@ export function StlPage({ id, version }: { id: number; version: number }) {
             ))}
           </ul>
         )}
+        <div className="toolbar inline">
+          <button type="button" onClick={() => void actions.rename(item.path)}>
+            Rename
+          </button>
+          <button type="button" onClick={() => void actions.moveTo([item.path])}>
+            Move to…
+          </button>
+        </div>
       </header>
       <div className="viewer">
         <StlViewer url={api.fileContentUrl(id)} />

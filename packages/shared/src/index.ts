@@ -117,3 +117,44 @@ export interface SearchResponse {
   total: number;
   items: SearchResult[];
 }
+
+// Organize: every request takes `preview`. A preview runs the same checks
+// (a broken rule is a 400 with `error`), changes nothing, and returns the
+// warnings to show the user before they confirm.
+
+export interface OperationResult {
+  warnings: string[];
+}
+
+export interface CreateFolderRequest {
+  /** '' for the library root. */
+  parent: string;
+  name: string;
+}
+export interface CreateFolderResult {
+  path: string;
+}
+
+export interface MoveRequest {
+  /** Library paths of STLs and folders (including Model folders). */
+  paths: string[];
+  /** Folder to move them into. */
+  to: string;
+  preview?: boolean;
+}
+
+export interface RenameRequest {
+  path: string;
+  /** New name only, not a path. STLs must keep the .stl extension. */
+  name: string;
+  preview?: boolean;
+}
+
+export interface MarkModelsRequest {
+  folders: string[];
+  preview?: boolean;
+}
+
+export interface UnmarkModelRequest {
+  preview?: boolean;
+}

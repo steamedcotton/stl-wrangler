@@ -48,7 +48,7 @@ Vocabulary is defined in [GLOSSARY.md](../GLOSSARY.md). Key decisions are in [do
 - FTS5 index over STL and Model names, kept up to date by sync.
 - Search box, the All Items view, and "matched: Part" hints.
 
-### 3. Organize
+### 3. Organize ✅
 - Move, rename and mkdir through the app. These write to disk first and then update records directly.
 - Mark and unmark Model, with the warnings.
 - Checkbox multi-select, bulk move and bulk mark.

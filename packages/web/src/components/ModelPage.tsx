@@ -1,13 +1,13 @@
 import type { Part } from '@stl-wrangler/shared';
 import { api } from '../lib/api';
+import { parentOf } from '../lib/paths';
 import { formatBytes } from '../lib/format';
-import { routeHref } from '../lib/route';
+import { replaceRoute, routeHref } from '../lib/route';
 import { useFetch } from '../lib/useFetch';
 import { useThumbnailFocus } from '../thumbnails/focus';
 import { Breadcrumbs } from './Breadcrumbs';
 import { StlViewer } from './StlViewer';
-
-const parentOf = (p: string) => p.split('/').slice(0, -1).join('/');
+import { useActions } from './useActions';
 
 /** The Part shown in the viewer when none is picked: the largest. */
 function defaultPart(parts: Part[]): Part | undefined {
@@ -16,6 +16,7 @@ function defaultPart(parts: Part[]): Part | undefined {
 
 export function ModelPage({ id, partId, version }: { id: number; partId: number | null; version: number }) {
   const { data, error } = useFetch(`model:${id}`, version, () => api.model(id));
+  const actions = useActions();
   useThumbnailFocus(data?.item.path);
 
   if (error) return <p className="error page">{error}</p>;
@@ -38,6 +39,24 @@ export function ModelPage({ id, partId, version }: { id: number; partId: number 
             ))}
           </ul>
         )}
+        <div className="toolbar inline">
+          <button type="button" onClick={() => void actions.rename(item.path)}>
+            Rename
+          </button>
+          <button type="button" onClick={() => void actions.moveTo([item.path])}>
+            Move to…
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              void actions.unmarkModel(id, item.name).then((ok) => {
+                if (ok) replaceRoute({ view: 'folder', path: item.path });
+              })
+            }
+          >
+            Unmark Model
+          </button>
+        </div>
       </header>
       <div className="detail">
         <div className="viewer">

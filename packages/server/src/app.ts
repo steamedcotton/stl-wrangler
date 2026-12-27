@@ -9,6 +9,7 @@ import { LibraryEvents } from './library/events.js';
 import { browseRoutes } from './routes/browse.js';
 import { eventRoutes } from './routes/events.js';
 import { filesRoutes } from './routes/files.js';
+import { organizeRoutes } from './routes/organize.js';
 import { thumbnailRoutes } from './routes/thumbnails.js';
 
 export interface AppOptions {
@@ -38,6 +39,7 @@ export async function buildApp(opts: AppOptions) {
   await app.register(filesRoutes, ctx);
   await app.register(browseRoutes, ctx);
   await app.register(thumbnailRoutes, { ...ctx, events });
+  await app.register(organizeRoutes, { ...ctx, events });
   await app.register(eventRoutes, { events });
 
   if (existsSync(webDist)) {

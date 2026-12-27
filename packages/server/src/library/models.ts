@@ -15,7 +15,7 @@ import { isInside, toAbsolute } from './paths.js';
 type FileRow = typeof files.$inferSelect;
 type ModelRow = typeof models.$inferSelect;
 
-function presentModels(conn: Conn): ModelRow[] {
+export function presentModels(conn: Conn): ModelRow[] {
   return conn.select().from(models).where(isNull(models.missingSince)).all();
 }
 
@@ -111,11 +111,11 @@ function assertFolderPath(folder: string): void {
 }
 
 /** Marks `folder` as a Model. Its Standalone STLs become Parts and give it their tags and photos. */
-export function markModel(db: Db, libraryRoot: string, folder: string): ModelRow {
+export function markModel(conn: Conn, libraryRoot: string, folder: string): ModelRow {
   assertFolderPath(folder);
   if (!isDirectory(libraryRoot, folder)) throw new DomainError(`Not a folder: ${folder}`);
 
-  return db.transaction((tx) => {
+  return conn.transaction((tx) => {
     for (const m of presentModels(tx)) {
       if (m.path === folder) throw new DomainError(`Already a Model: ${folder}`);
       if (isInside(folder, m.path)) throw new DomainError(`${folder} is inside the Model ${m.path}`);
@@ -135,8 +135,8 @@ export function markModel(db: Db, libraryRoot: string, folder: string): ModelRow
  * Turns a Model back into a plain folder. Each Part becomes a Standalone STL
  * with a copy of the Model's tags; the Model's photos go to its largest STL.
  */
-export function unmarkModel(db: Db, modelId: number): void {
-  db.transaction((tx) => {
+export function unmarkModel(conn: Conn, modelId: number): void {
+  conn.transaction((tx) => {
     const model = tx.select().from(models).where(eq(models.id, modelId)).get();
     if (!model) throw new DomainError(`No Model with id ${modelId}`);
     if (model.missingSince) throw new DomainError(`The Model ${model.path} is Missing`);

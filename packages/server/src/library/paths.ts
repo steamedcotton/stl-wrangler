@@ -26,3 +26,20 @@ export function toAbsolute(libraryRoot: string, relPath: string): string {
 export function isInside(relPath: string, folder: string): boolean {
   return folder === '' ? relPath !== '' : relPath.startsWith(folder + '/');
 }
+
+/** True for a library-relative path in canonical form: no '.', '..', '//', or leading/trailing '/'. */
+export function isNormalized(relPath: string): boolean {
+  if (relPath === '') return true;
+  return path.posix.normalize(relPath) === relPath && !relPath.startsWith('/') && !relPath.endsWith('/') && relPath !== '.' && !relPath.startsWith('../') && relPath !== '..';
+}
+
+/** The folder containing `relPath` ('' for the library root). */
+export function parentOf(relPath: string): string {
+  const i = relPath.lastIndexOf('/');
+  return i === -1 ? '' : relPath.slice(0, i);
+}
+
+/** `folder/name`, or just `name` in the library root. */
+export function joinPath(folder: string, name: string): string {
+  return folder === '' ? name : `${folder}/${name}`;
+}
