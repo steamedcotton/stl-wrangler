@@ -63,7 +63,8 @@ const setCover = (itemId: number, cover: unknown) =>
 
 const model = async (id: number) => (await app.inject(`/api/models/${id}`)).json<ModelDetail>();
 const stl = async (id: number) => (await app.inject(`/api/stls/${id}`)).json<StlDetail>();
-const photoFiles = () => (existsSync(path.join(dataDir, 'photos')) ? readdirSync(path.join(dataDir, 'photos')).sort() : []);
+const photoFiles = () =>
+  existsSync(path.join(dataDir, 'photos')) ? readdirSync(path.join(dataDir, 'photos')).sort() : [];
 
 describe('Print Photos', () => {
   it('stores a photo with its preview and lists it on the Item', async () => {
@@ -72,12 +73,20 @@ describe('Print Photos', () => {
 
     const p = await photo(item.id, JPEG, WEBP);
 
-    expect(p).toMatchObject({ url: `/api/photos/${p.id}`, previewUrl: `/api/photos/${p.id}?size=preview`, originalName: 'painted.jpg' });
+    expect(p).toMatchObject({
+      url: `/api/photos/${p.id}`,
+      previewUrl: `/api/photos/${p.id}?size=preview`,
+      originalName: 'painted.jpg',
+    });
     expect(photoFiles()).toEqual([expect.stringMatching(/\.jpg$/), expect.stringMatching(/\.preview\.webp$/)].sort());
     expect((await stl(fileByPath(db, 'orc.stl').id)).photos).toEqual([p]);
 
     const full = await app.inject(p.url);
-    expect([full.statusCode, full.headers['content-type'], full.rawPayload.equals(JPEG)]).toEqual([200, 'image/jpeg', true]);
+    expect([full.statusCode, full.headers['content-type'], full.rawPayload.equals(JPEG)]).toEqual([
+      200,
+      'image/jpeg',
+      true,
+    ]);
     const small = await app.inject(p.previewUrl);
     expect([small.headers['content-type'], small.rawPayload.equals(WEBP)]).toEqual(['image/webp', true]);
   });
@@ -94,7 +103,10 @@ describe('Print Photos', () => {
     const itemId = itemOf(db, { fileId: fileByPath(db, 'orc.stl').id })!.id;
 
     const text = await upload(itemId, Buffer.from('not an image'));
-    expect([text.statusCode, text.json<{ error: string }>().error]).toEqual([400, expect.stringMatching(/isn’t a photo/)]);
+    expect([text.statusCode, text.json<{ error: string }>().error]).toEqual([
+      400,
+      expect.stringMatching(/isn’t a photo/),
+    ]);
     const heic = await upload(itemId, HEIC);
     expect(heic.json<{ error: string }>().error).toMatch(/Export the photo as JPEG/);
     expect((await upload(9999, JPEG)).statusCode).toBe(400);
@@ -129,7 +141,12 @@ describe('Print Photos', () => {
 
 describe('Covers', () => {
   async function dragon() {
-    await library({ 'dragon/body.stl': 'big body', 'dragon/wing.stl': 'w', 'dragon/render.png': 'png', 'dragon/img/paint.jpg': 'jpg' });
+    await library({
+      'dragon/body.stl': 'big body',
+      'dragon/wing.stl': 'w',
+      'dragon/render.png': 'png',
+      'dragon/img/paint.jpg': 'jpg',
+    });
     const m = markModel(db, root, 'dragon');
     return { m, itemId: itemOf(db, { modelId: m.id })!.id };
   }
@@ -166,7 +183,11 @@ describe('Covers', () => {
     const { m, itemId } = await dragon();
     await setCover(itemId, { kind: 'image', path: 'dragon/img/paint.jpg' });
 
-    const res = await app.inject({ method: 'POST', url: '/api/rename', payload: { path: 'dragon', name: 'Red Dragon' } });
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/rename',
+      payload: { path: 'dragon', name: 'Red Dragon' },
+    });
     expect(res.statusCode, res.body).toBe(200);
 
     expect((await model(m.id)).cover).toEqual({ kind: 'image', path: 'Red Dragon/img/paint.jpg' });

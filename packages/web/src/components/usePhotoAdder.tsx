@@ -8,7 +8,11 @@ import { useRefresh } from '../lib/refresh';
  * Adds Print Photos to an Item one at a time: each gets a preview rendered
  * here, then is uploaded. `status` shows progress while it runs.
  */
-export function usePhotoAdder(itemId: number | undefined): { add(files: File[]): void; busy: boolean; status: ReactNode } {
+export function usePhotoAdder(itemId: number | undefined): {
+  add(files: File[]): void;
+  busy: boolean;
+  status: ReactNode;
+} {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const dialogs = useDialogs();
   const refresh = useRefresh();
@@ -28,7 +32,9 @@ export function usePhotoAdder(itemId: number | undefined): { add(files: File[]):
       setProgress(null);
       refresh();
       if (failed.length > 0) {
-        await dialogs.error(`${failed.length === 1 ? 'A photo wasn’t' : `${failed.length} photos weren’t`} added.\n\n${failed.join('\n')}`);
+        await dialogs.error(
+          `${failed.length === 1 ? 'A photo wasn’t' : `${failed.length} photos weren’t`} added.\n\n${failed.join('\n')}`,
+        );
       }
     })();
   };

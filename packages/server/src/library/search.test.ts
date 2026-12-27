@@ -33,10 +33,7 @@ async function library(contents: Record<string, string>) {
 
 const ctx = () => ({ db, libraryRoot: root, dataDir: path.join(root, '.stl-wrangler') });
 const names = async (q: string) => (await searchItems(ctx(), q)).items.map((i) => i.name);
-const indexed = () =>
-  db
-    .all<{ name: string }>(sql`SELECT name FROM name_index ORDER BY name`)
-    .map((r) => r.name);
+const indexed = () => db.all<{ name: string }>(sql`SELECT name FROM name_index ORDER BY name`).map((r) => r.name);
 
 describe('parseQuery', () => {
   it('splits words from #tags', () => {
@@ -100,7 +97,9 @@ describe('searchItems', () => {
     await library({ 'dragon/dragon-body.stl': 'b' });
     markModel(db, root, 'dragon');
 
-    expect((await searchItems(ctx(), 'dragon')).items).toEqual([expect.objectContaining({ name: 'dragon', matchedParts: [] })]);
+    expect((await searchItems(ctx(), 'dragon')).items).toEqual([
+      expect.objectContaining({ name: 'dragon', matchedParts: [] }),
+    ]);
   });
 
   it('needs every word, each matching the Item or one of its Parts', async () => {

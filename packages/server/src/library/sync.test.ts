@@ -70,7 +70,14 @@ describe('fileSeen', () => {
     await fileSeen(db, root, 'a.stl');
     await fileSeen(db, root, 'b.stl');
 
-    expect(db.select().from(files).all().map((r) => r.path).sort()).toEqual(['a.stl', 'b.stl']);
+    expect(
+      db
+        .select()
+        .from(files)
+        .all()
+        .map((r) => r.path)
+        .sort(),
+    ).toEqual(['a.stl', 'b.stl']);
   });
 });
 

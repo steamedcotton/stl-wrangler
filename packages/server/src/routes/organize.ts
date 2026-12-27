@@ -36,7 +36,13 @@ export async function organizeRoutes(app: FastifyInstance, opts: LibraryContext 
 
   app.post<{ Body: MoveRequest }>(
     '/api/move',
-    { schema: body(['paths', 'to'], { paths: { type: 'array', items: text, minItems: 1, maxItems: 10_000 }, to: text, preview }) },
+    {
+      schema: body(['paths', 'to'], {
+        paths: { type: 'array', items: text, minItems: 1, maxItems: 10_000 },
+        to: text,
+        preview,
+      }),
+    },
     async (req): Promise<OperationResult> => {
       const warnings = await moveInto(ctx, req.body.paths, req.body.to, { preview: req.body.preview });
       changed(req.body.preview);

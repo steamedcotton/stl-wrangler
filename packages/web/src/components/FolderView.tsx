@@ -36,7 +36,10 @@ export function FolderView({ path, version }: { path: string; version: number })
     ...(data?.folders ?? []).map((f) => ({ path: f.path, name: f.name, kind: 'folder' as const, modelId: null })),
     ...(data?.items ?? []).map((i) => ({ path: i.path, name: i.name, kind: i.kind, modelId: i.modelId, item: i })),
   ];
-  const selection = useSelection(path, entries.map((e) => e.path));
+  const selection = useSelection(
+    path,
+    entries.map((e) => e.path),
+  );
   const chosen = entries.filter((e) => selection.isSelected(e.path));
   const selecting = chosen.length > 0;
 

@@ -20,7 +20,10 @@ export async function trashRoutes(app: FastifyInstance, opts: LibraryContext & {
           type: 'object',
           required: ['paths'],
           additionalProperties: false,
-          properties: { paths: { type: 'array', items: text, minItems: 1, maxItems: 10_000 }, preview: { type: 'boolean' } },
+          properties: {
+            paths: { type: 'array', items: text, minItems: 1, maxItems: 10_000 },
+            preview: { type: 'boolean' },
+          },
         },
       },
     },

@@ -88,7 +88,10 @@ function withTags(db: Db, tags: string[]): Set<Key> {
     FROM items i
     JOIN item_tags it ON it.item_id = i.id
     JOIN tags t ON t.id = it.tag_id
-    WHERE t.name IN (${sql.join(tags.map((t) => sql`${t}`), sql`, `)})
+    WHERE t.name IN (${sql.join(
+      tags.map((t) => sql`${t}`),
+      sql`, `,
+    )})
     GROUP BY i.id
     HAVING count(DISTINCT t.name) = ${tags.length}`);
   return new Set(rows.map((r) => (r.modelId !== null ? `model:${r.modelId}` : `stl:${r.fileId}`)));
@@ -97,8 +100,18 @@ function withTags(db: Db, tags: string[]): Set<Key> {
 /** Every present Item: Models and Standalone STLs. */
 function allItems(db: Db): Map<Key, Candidate> {
   const result = new Map<Key, Candidate>();
-  for (const m of db.select({ id: models.id, path: models.path }).from(models).where(isNull(models.missingSince)).all()) {
-    result.set(`model:${m.id}`, { kind: 'model', id: m.id, name: path.posix.basename(m.path), selfMatch: true, matchedParts: new Set() });
+  for (const m of db
+    .select({ id: models.id, path: models.path })
+    .from(models)
+    .where(isNull(models.missingSince))
+    .all()) {
+    result.set(`model:${m.id}`, {
+      kind: 'model',
+      id: m.id,
+      name: path.posix.basename(m.path),
+      selfMatch: true,
+      matchedParts: new Set(),
+    });
   }
   const stls = db
     .select({ id: files.id, path: files.path })
@@ -106,7 +119,13 @@ function allItems(db: Db): Map<Key, Candidate> {
     .where(and(isNull(files.missingSince), isNull(files.modelId)))
     .all();
   for (const f of stls) {
-    result.set(`stl:${f.id}`, { kind: 'stl', id: f.id, name: path.posix.basename(f.path), selfMatch: true, matchedParts: new Set() });
+    result.set(`stl:${f.id}`, {
+      kind: 'stl',
+      id: f.id,
+      name: path.posix.basename(f.path),
+      selfMatch: true,
+      matchedParts: new Set(),
+    });
   }
   return result;
 }
@@ -122,7 +141,13 @@ function candidates(db: Db, words: string[], tags: string[]): Map<Key, Candidate
       if (i === 0) {
         for (const [key, hit] of hits) {
           const [kind, id] = key.split(':') as ['model' | 'stl', string];
-          result.set(key, { kind, id: Number(id), name: hit.name, selfMatch: hit.self, matchedParts: new Set(hit.parts) });
+          result.set(key, {
+            kind,
+            id: Number(id),
+            name: hit.name,
+            selfMatch: hit.self,
+            matchedParts: new Set(hit.parts),
+          });
         }
         return;
       }

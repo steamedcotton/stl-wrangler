@@ -51,12 +51,17 @@ it('0001 and 0002 carry existing data over: tags and photos to Items, names into
     .all();
   expect(tagged).toEqual([{ path: 'orc.stl', name: 'miniature' }]);
   const photographed = sqlite
-    .prepare('SELECT f.path, p.stored_name FROM photos p JOIN items i ON i.id = p.item_id JOIN files f ON f.id = i.file_id')
+    .prepare(
+      'SELECT f.path, p.stored_name FROM photos p JOIN items i ON i.id = p.item_id JOIN files f ON f.id = i.file_id',
+    )
     .all();
   expect(photographed).toEqual([{ path: 'orc.stl', stored_name: 'painted.jpg' }]);
   expect(sqlite.prepare('SELECT count(*) AS n FROM items').get()).toEqual({ n: 2 });
   // 0002 indexes the names of files that were already there.
-  expect(sqlite.prepare('SELECT name FROM name_index ORDER BY name').all()).toEqual([{ name: 'elf.stl' }, { name: 'orc.stl' }]);
+  expect(sqlite.prepare('SELECT name FROM name_index ORDER BY name').all()).toEqual([
+    { name: 'elf.stl' },
+    { name: 'orc.stl' },
+  ]);
   // files.model_id keeps ON DELETE SET NULL.
   const fk = sqlite.prepare("SELECT on_delete FROM pragma_foreign_key_list('files') WHERE \"from\" = 'model_id'").get();
   expect(fk).toEqual({ on_delete: 'SET NULL' });
@@ -77,17 +82,23 @@ it('0003 rebuilds items without losing tags or photos', async () => {
 
   migrate(db, { migrationsFolder });
 
-  expect(sqlite.prepare('SELECT id, file_id, cover_photo_id FROM items').all()).toEqual([{ id: 7, file_id: 1, cover_photo_id: null }]);
+  expect(sqlite.prepare('SELECT id, file_id, cover_photo_id FROM items').all()).toEqual([
+    { id: 7, file_id: 1, cover_photo_id: null },
+  ]);
   expect(sqlite.prepare('SELECT item_id, tag_id FROM item_tags').all()).toEqual([{ item_id: 7, tag_id: 1 }]);
   expect(sqlite.prepare('SELECT item_id, stored_name, preview_name FROM photos').all()).toEqual([
     { item_id: 7, stored_name: 'painted.jpg', preview_name: null },
   ]);
   expect(sqlite.pragma('foreign_key_check')).toEqual([]);
-  expect(() => sqlite.exec(`UPDATE items SET cover_photo_id = 1, cover_image = 'a.jpg' WHERE id = 7`)).toThrow(/items_one_cover/);
+  expect(() => sqlite.exec(`UPDATE items SET cover_photo_id = 1, cover_image = 'a.jpg' WHERE id = 7`)).toThrow(
+    /items_one_cover/,
+  );
   // Deleting a photo or file clears a Cover that points at it.
   sqlite.exec(`UPDATE items SET cover_photo_id = 1 WHERE id = 7; DELETE FROM photos;`);
   expect(sqlite.prepare('SELECT cover_photo_id FROM items').get()).toEqual({ cover_photo_id: null });
-  const coverFks = sqlite.prepare("SELECT \"from\", on_delete FROM pragma_foreign_key_list('items') WHERE \"from\" LIKE 'cover%' ORDER BY 1").all();
+  const coverFks = sqlite
+    .prepare('SELECT "from", on_delete FROM pragma_foreign_key_list(\'items\') WHERE "from" LIKE \'cover%\' ORDER BY 1')
+    .all();
   expect(coverFks).toEqual([
     { from: 'cover_file_id', on_delete: 'SET NULL' },
     { from: 'cover_photo_id', on_delete: 'SET NULL' },
@@ -99,7 +110,9 @@ it('0004 adds the Trash; deleting a trash entry deletes the records in it', () =
   sqlite.pragma('foreign_keys = ON');
   migrate(drizzle(sqlite), { migrationsFolder });
   for (const table of ['files', 'models']) {
-    const fk = sqlite.prepare(`SELECT on_delete FROM pragma_foreign_key_list('${table}') WHERE "from" = 'trash_id'`).get();
+    const fk = sqlite
+      .prepare(`SELECT on_delete FROM pragma_foreign_key_list('${table}') WHERE "from" = 'trash_id'`)
+      .get();
     expect(fk).toEqual({ on_delete: 'CASCADE' });
   }
   sqlite.exec(`
@@ -108,5 +121,7 @@ it('0004 adds the Trash; deleting a trash entry deletes the records in it', () =
     INSERT INTO items (file_id) VALUES (1);
     DELETE FROM trash;
   `);
-  expect(sqlite.prepare('SELECT (SELECT count(*) FROM files) + (SELECT count(*) FROM items) AS n').get()).toEqual({ n: 0 });
+  expect(sqlite.prepare('SELECT (SELECT count(*) FROM files) + (SELECT count(*) FROM items) AS n').get()).toEqual({
+    n: 0,
+  });
 });

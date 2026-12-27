@@ -11,7 +11,11 @@ describe('prepareUpload', () => {
 
   it('recognizes one dropped folder and offers its name', () => {
     const r = prepareUpload([f('Red Dragon/body.stl'), f('Red Dragon/arms/left.stl'), f('Red Dragon/render.jpg')]);
-    expect([r.files.map((p) => p.path), r.skipped, r.folderName]).toEqual([['body.stl', 'arms/left.stl'], 1, 'Red Dragon']);
+    expect([r.files.map((p) => p.path), r.skipped, r.folderName]).toEqual([
+      ['body.stl', 'arms/left.stl'],
+      1,
+      'Red Dragon',
+    ]);
   });
 
   it('keeps paths as they are when things came from several places', () => {

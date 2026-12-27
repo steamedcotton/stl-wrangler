@@ -23,13 +23,18 @@ async function isFile(abs: string): Promise<boolean> {
 export async function setCover(ctx: LibraryContext, itemId: number, cover: CoverChoice | null): Promise<void> {
   const item = ctx.db.select().from(items).where(eq(items.id, itemId)).get();
   if (!item) throw new DomainError(`No Item with id ${itemId}`);
-  const model = item.modelId === null ? undefined : ctx.db.select().from(models).where(eq(models.id, item.modelId)).get();
+  const model =
+    item.modelId === null ? undefined : ctx.db.select().from(models).where(eq(models.id, item.modelId)).get();
 
   let fields: CoverFields;
   if (cover === null) {
     fields = NONE;
   } else if (cover.kind === 'photo') {
-    const photo = ctx.db.select().from(photos).where(and(eq(photos.id, cover.photoId), eq(photos.itemId, itemId))).get();
+    const photo = ctx.db
+      .select()
+      .from(photos)
+      .where(and(eq(photos.id, cover.photoId), eq(photos.itemId, itemId)))
+      .get();
     if (!photo) throw new DomainError('That photo isn’t one of this Item’s Print Photos');
     fields = { ...NONE, coverPhotoId: photo.id };
   } else if (!model) {
@@ -65,7 +70,8 @@ export async function chosenCover(
 ): Promise<CoverChoice | null> {
   if (item.coverPhotoId !== null) return { kind: 'photo', photoId: item.coverPhotoId };
   if (modelPath === null) return null;
-  if (item.coverFileId !== null) return partIds.has(item.coverFileId) ? { kind: 'part', fileId: item.coverFileId } : null;
+  if (item.coverFileId !== null)
+    return partIds.has(item.coverFileId) ? { kind: 'part', fileId: item.coverFileId } : null;
   if (item.coverImage !== null) {
     const p = path.posix.join(modelPath, item.coverImage);
     return (await isFile(toAbsolute(ctx.libraryRoot, p))) ? { kind: 'image', path: p } : null;

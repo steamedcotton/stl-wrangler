@@ -82,7 +82,10 @@ describe('GET /api/folders', () => {
     await library({ 'dragon/arms/left.stl': 'left' });
     const model = markModel(db, root, 'dragon');
 
-    expect(await getJson<FolderListing>('/api/folders?path=dragon/arms')).toMatchObject({ modelId: model.id, items: [] });
+    expect(await getJson<FolderListing>('/api/folders?path=dragon/arms')).toMatchObject({
+      modelId: model.id,
+      items: [],
+    });
   });
 
   it('refuses things that are not library folders', async () => {
@@ -110,7 +113,14 @@ describe('Covers', () => {
     const big = fileByPath(db, 'dragon/big.stl');
 
     expect((await getJson<FolderListing>('/api/folders')).items[0]?.coverUrl).toBeNull();
-    await (await app()).inject({ method: 'PUT', url: `/api/thumbnails/${big.hash}`, headers: { 'content-type': 'image/png' }, body: PNG });
+    await (
+      await app()
+    ).inject({
+      method: 'PUT',
+      url: `/api/thumbnails/${big.hash}`,
+      headers: { 'content-type': 'image/png' },
+      body: PNG,
+    });
     expect((await getJson<FolderListing>('/api/folders')).items[0]?.coverUrl).toBe(`/api/thumbnails/${big.hash}`);
   });
 });
@@ -166,7 +176,12 @@ describe('Thumbnails', () => {
     events.on((e) => seen.push(e));
     const a = await app();
 
-    const put = await a.inject({ method: 'PUT', url: `/api/thumbnails/${hash}`, headers: { 'content-type': 'image/png' }, body: PNG });
+    const put = await a.inject({
+      method: 'PUT',
+      url: `/api/thumbnails/${hash}`,
+      headers: { 'content-type': 'image/png' },
+      body: PNG,
+    });
     expect(put.statusCode).toBe(204);
     expect(seen).toEqual([{ type: 'thumbnail', hash }]);
 
@@ -209,7 +224,10 @@ describe('GET /api/events', () => {
       events.emit({ type: 'thumbnail', hash: 'def' });
       while (!text.includes('def')) text += decoder.decode((await reader.read()).value);
 
-      const data = text.split('\n').filter((l) => l.startsWith('data: ')).map((l) => JSON.parse(l.slice(6)) as unknown);
+      const data = text
+        .split('\n')
+        .filter((l) => l.startsWith('data: '))
+        .map((l) => JSON.parse(l.slice(6)) as unknown);
       expect(data).toEqual([
         { type: 'thumbnail', hash: 'abc' },
         { type: 'changed' },

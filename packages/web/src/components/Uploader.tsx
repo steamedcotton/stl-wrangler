@@ -116,7 +116,10 @@ export function useUploader(
         </div>
       )}
       {flow.phase === 'uploading' && (
-        <Modal title={`Uploading ${flow.count} ${flow.count === 1 ? 'file' : 'files'}…`} onCancel={() => flow.abort.abort()}>
+        <Modal
+          title={`Uploading ${flow.count} ${flow.count === 1 ? 'file' : 'files'}…`}
+          onCancel={() => flow.abort.abort()}
+        >
           <progress value={flow.progress} max={1} className="upload-progress" />
           <footer>
             <button type="button" onClick={() => flow.abort.abort()}>

@@ -244,7 +244,10 @@ export function settleModels(db: Db, libraryRoot: string): void {
         present.every((f) => isInside(f.path, target)) &&
         canMoveModelTo(tx, libraryRoot, target)
       ) {
-        tx.update(models).set({ path: target, missingSince: null, relinkPath: null }).where(eq(models.id, model.id)).run();
+        tx.update(models)
+          .set({ path: target, missingSince: null, relinkPath: null })
+          .where(eq(models.id, model.id))
+          .run();
         // Standalone STLs already in the new folder become Parts too.
         for (const f of filesUnder(tx, target)) if (f.missingSince === null) reconcileMembership(tx, f);
         continue;

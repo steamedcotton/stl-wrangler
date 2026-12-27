@@ -48,7 +48,9 @@ export function CoverPicker({
               onClick={() => void choose(c.choice)}
               title={c.label}
             >
-              <span className="cover-thumb">{c.url ? <img src={c.url} alt="" loading="lazy" /> : <span>{defaultHint}</span>}</span>
+              <span className="cover-thumb">
+                {c.url ? <img src={c.url} alt="" loading="lazy" /> : <span>{defaultHint}</span>}
+              </span>
               <span className="cover-label">{c.label}</span>
             </button>
           </li>

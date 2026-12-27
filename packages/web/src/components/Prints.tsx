@@ -156,7 +156,11 @@ function PhotoViewer({
             Cover ✓
           </button>
         ) : (
-          <button type="button" disabled={busy} onClick={() => void run(() => api.setCover(itemId, { kind: 'photo', photoId: photo.id }))}>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void run(() => api.setCover(itemId, { kind: 'photo', photoId: photo.id }))}
+          >
             Set as cover
           </button>
         )}

@@ -44,10 +44,7 @@ export function watchLibrary(db: Db, libraryRoot: string, { log, onChange }: Wat
   const rel = (p: string) => toRelative(libraryRoot, p);
 
   const watcher = chokidar.watch(libraryRoot, {
-    ignored: [
-      { path: dataDir, recursive: true },
-      (p, stats) => stats?.isFile() === true && !isStl(p),
-    ],
+    ignored: [{ path: dataDir, recursive: true }, (p, stats) => stats?.isFile() === true && !isStl(p)],
     awaitWriteFinish: { stabilityThreshold: 2000, pollInterval: 100 },
   });
 

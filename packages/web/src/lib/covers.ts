@@ -19,7 +19,12 @@ export function coverCandidates(photos: PrintPhoto[], images: FolderImage[], par
       url: p.previewUrl,
       choice: { kind: 'photo' as const, photoId: p.id },
     })),
-    ...images.map((i) => ({ key: `image:${i.path}`, label: i.name, url: i.url, choice: { kind: 'image' as const, path: i.path } })),
+    ...images.map((i) => ({
+      key: `image:${i.path}`,
+      label: i.name,
+      url: i.url,
+      choice: { kind: 'image' as const, path: i.path },
+    })),
     ...parts
       .filter((p) => p.hasThumbnail && p.hash)
       .map((p) => ({

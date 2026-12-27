@@ -7,16 +7,7 @@ import { files, items, models } from '../db/schema.js';
 import { DomainError } from './errors.js';
 import { folderGone, folderSeen, markModel, settleModels, unmarkModel } from './models.js';
 import { fileGone, fileSeen, markVanished } from './sync.js';
-import {
-  addPhoto,
-  addTag,
-  fileByPath,
-  itemOf,
-  modelByPath,
-  photoNames,
-  put,
-  tagNames,
-} from './test-utils.js';
+import { addPhoto, addTag, fileByPath, itemOf, modelByPath, photoNames, put, tagNames } from './test-utils.js';
 
 let root: string;
 let db: Db;
@@ -40,7 +31,11 @@ async function library(contents: Record<string, string>) {
 
 /** Moves a folder on disk and replays the watcher events for it. */
 async function moveFolderOutsideApp(from: string, to: string) {
-  const moved = db.select().from(files).all().filter((f) => f.path.startsWith(from + '/'));
+  const moved = db
+    .select()
+    .from(files)
+    .all()
+    .filter((f) => f.path.startsWith(from + '/'));
   await rename(path.join(root, from), path.join(root, to));
   folderGone(db, from);
   for (const f of moved) fileGone(db, f.path);
@@ -61,7 +56,13 @@ describe('markModel', () => {
 
     const model = markModel(db, root, 'dragon');
 
-    expect(db.select().from(files).all().every((f) => f.modelId === model.id)).toBe(true);
+    expect(
+      db
+        .select()
+        .from(files)
+        .all()
+        .every((f) => f.modelId === model.id),
+    ).toBe(true);
     expect(db.select().from(items).all()).toEqual([expect.objectContaining({ modelId: model.id, fileId: null })]);
     expect(tagNames(db, { modelId: model.id })).toEqual(['dnd', 'miniature']);
     expect(photoNames(db, { modelId: model.id })).toEqual(['painted.jpg']);

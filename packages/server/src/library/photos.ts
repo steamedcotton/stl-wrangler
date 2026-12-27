@@ -45,14 +45,20 @@ export function detectImage(head: Buffer): ImageType {
   throw new DomainError('That isn’t a photo this app can show (JPEG, PNG, WebP, GIF or AVIF)');
 }
 
-export const mimeOf = (storedName: string) => TYPES[path.extname(storedName).slice(1) as ImageType] ?? 'application/octet-stream';
+export const mimeOf = (storedName: string) =>
+  TYPES[path.extname(storedName).slice(1) as ImageType] ?? 'application/octet-stream';
 
 const photoUrl = (r: Pick<PhotoRow, 'id'>) => `/api/photos/${r.id}`;
-const previewUrl = (r: Pick<PhotoRow, 'id' | 'previewName'>) => (r.previewName ? `${photoUrl(r)}?size=preview` : photoUrl(r));
+const previewUrl = (r: Pick<PhotoRow, 'id' | 'previewName'>) =>
+  r.previewName ? `${photoUrl(r)}?size=preview` : photoUrl(r);
 
 /** The URL to show a photo at card size, or null if there's no such photo. */
 export function photoPreviewUrl(conn: Conn, photoId: number): string | null {
-  const row = conn.select({ id: photos.id, previewName: photos.previewName }).from(photos).where(eq(photos.id, photoId)).get();
+  const row = conn
+    .select({ id: photos.id, previewName: photos.previewName })
+    .from(photos)
+    .where(eq(photos.id, photoId))
+    .get();
   return row ? previewUrl(row) : null;
 }
 

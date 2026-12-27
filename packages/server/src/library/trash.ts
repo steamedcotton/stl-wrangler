@@ -79,7 +79,8 @@ function stlsIn(conn: Conn, t: Target): FileRow[] {
 export async function trashPaths(ctx: LibraryContext, paths: string[], { preview = false } = {}): Promise<string[]> {
   const targets = resolveAll(ctx.db, paths);
   for (const t of targets) {
-    if (!(await lstat(toAbsolute(ctx.libraryRoot, t.path)).catch(() => null))) throw new DomainError(`${t.path} no longer exists`);
+    if (!(await lstat(toAbsolute(ctx.libraryRoot, t.path)).catch(() => null)))
+      throw new DomainError(`${t.path} no longer exists`);
   }
 
   const stls = targets.flatMap((t) => stlsIn(ctx.db, t));
@@ -91,7 +92,10 @@ export async function trashPaths(ctx: LibraryContext, paths: string[], { preview
     `${what} (${plural(stls.length, 'STL')}, ${formatBytes(bytes)}) will go to the Trash${carries}. You can restore from the Trash until you clean up.`,
   ];
   for (const t of targets) {
-    if (t.kind === 'part') warnings.push(`${path.posix.basename(t.path)} will leave the Model ${path.posix.basename(t.model.path)} until it’s restored.`);
+    if (t.kind === 'part')
+      warnings.push(
+        `${path.posix.basename(t.path)} will leave the Model ${path.posix.basename(t.model.path)} until it’s restored.`,
+      );
   }
   if (preview) return warnings;
 
@@ -125,7 +129,10 @@ async function trashOne(ctx: LibraryContext, t: Target): Promise<void> {
         .get();
       const gone = { missingSince: now, trashId: id };
       if (t.kind === 'model') {
-        tx.update(models).set({ ...gone, path: newPath, relinkPath: null }).where(eq(models.id, t.model.id)).run();
+        tx.update(models)
+          .set({ ...gone, path: newPath, relinkPath: null })
+          .where(eq(models.id, t.model.id))
+          .run();
       }
       tx.update(files)
         .set({ ...gone, path: swapped(files.path, t.path, newPath) })
@@ -162,14 +169,16 @@ export async function restore(ctx: LibraryContext, trashId: number): Promise<{ p
   // A Part whose Model is in the Trash too: bring the Model back first, so
   // the Part returns into it rather than recreating its folder as a plain one.
   const before: string[] = [];
-  const ownerBefore = entry.modelId === null ? undefined : ctx.db.select().from(models).where(eq(models.id, entry.modelId)).get();
+  const ownerBefore =
+    entry.modelId === null ? undefined : ctx.db.select().from(models).where(eq(models.id, entry.modelId)).get();
   if (entry.kind === 'part' && ownerBefore?.trashId != null) {
     const model = await restore(ctx, ownerBefore.trashId);
     before.push(`Its Model ${path.posix.basename(model.path)} was restored too.`, ...model.warnings);
   }
 
   let wanted = entry.originalPath;
-  const owner = entry.modelId === null ? undefined : ctx.db.select().from(models).where(eq(models.id, entry.modelId)).get();
+  const owner =
+    entry.modelId === null ? undefined : ctx.db.select().from(models).where(eq(models.id, entry.modelId)).get();
   if (entry.kind === 'part' && owner && owner.missingSince === null && entry.partPath) {
     wanted = joinPath(owner.path, entry.partPath);
   }
@@ -186,18 +195,26 @@ export async function restore(ctx: LibraryContext, trashId: number): Promise<{ p
   const dest = await freeDestination(ctx, wanted, isFolder);
   const storedAbs = path.join(trashDir(ctx), entry.storedName, path.posix.basename(entry.originalPath));
   const storedRel = toRelative(ctx.libraryRoot, storedAbs);
-  if (!(await lstat(storedAbs).catch(() => null))) throw new DomainError('The trashed files are gone from the trash folder');
+  if (!(await lstat(storedAbs).catch(() => null)))
+    throw new DomainError('The trashed files are gone from the trash folder');
   await mkdir(toAbsolute(ctx.libraryRoot, parentOf(dest)), { recursive: true });
   await rename(storedAbs, toAbsolute(ctx.libraryRoot, dest));
   await rm(path.join(trashDir(ctx), entry.storedName), { recursive: true, force: true });
 
   ctx.db.transaction((tx) => {
     // Nothing was on disk at `dest`: records there are stale. Free the paths.
-    tx.delete(files).where(and(isNull(files.trashId), at(files.path, dest))).run();
-    tx.delete(models).where(and(isNull(models.trashId), at(models.path, dest))).run();
+    tx.delete(files)
+      .where(and(isNull(files.trashId), at(files.path, dest)))
+      .run();
+    tx.delete(models)
+      .where(and(isNull(models.trashId), at(models.path, dest)))
+      .run();
 
     const back = { missingSince: null, trashId: null };
-    tx.update(models).set({ ...back, path: dest }).where(eq(models.trashId, trashId)).run();
+    tx.update(models)
+      .set({ ...back, path: dest })
+      .where(eq(models.trashId, trashId))
+      .run();
     const restored = tx
       .update(files)
       .set({ ...back, path: swapped(files.path, storedRel, dest) })
@@ -211,7 +228,9 @@ export async function restore(ctx: LibraryContext, trashId: number): Promise<{ p
 
   const warnings = [
     ...before,
-    ...(dest === wanted ? [] : [`${path.posix.basename(wanted)} was taken, so it was restored as ${path.posix.basename(dest)}.`]),
+    ...(dest === wanted
+      ? []
+      : [`${path.posix.basename(wanted)} was taken, so it was restored as ${path.posix.basename(dest)}.`]),
   ];
   return { path: dest, warnings };
 }
@@ -226,7 +245,8 @@ export function listTrash(ctx: LibraryContext): TrashEntry[] {
       kind: e.kind,
       name: path.posix.basename(e.originalPath),
       originalPath: e.originalPath,
-      modelName: e.kind === 'part' && e.partPath ? path.posix.basename(e.originalPath.slice(0, -e.partPath.length - 1)) : null,
+      modelName:
+        e.kind === 'part' && e.partPath ? path.posix.basename(e.originalPath.slice(0, -e.partPath.length - 1)) : null,
       trashedAt: e.trashedAt.getTime(),
       size: stls.reduce((n, f) => n + f.size, 0),
       stlCount: stls.length,
@@ -236,15 +256,28 @@ export function listTrash(ctx: LibraryContext): TrashEntry[] {
 }
 
 /** What Clean-up would delete, or (unless `preview`) deletes: the Trash, and STLs and Models Missing for too long. */
-export async function cleanUp(ctx: LibraryContext, { preview = false, now = new Date() } = {}): Promise<CleanupSummary> {
+export async function cleanUp(
+  ctx: LibraryContext,
+  { preview = false, now = new Date() } = {},
+): Promise<CleanupSummary> {
   const cutoff = new Date(now.getTime() - MISSING_DAYS * 24 * 60 * 60 * 1000);
   const longMissingFiles = and(isNull(files.trashId), isNotNull(files.missingSince), lt(files.missingSince, cutoff));
-  const longMissingModels = and(isNull(models.trashId), isNotNull(models.missingSince), lt(models.missingSince, cutoff));
+  const longMissingModels = and(
+    isNull(models.trashId),
+    isNotNull(models.missingSince),
+    lt(models.missingSince, cutoff),
+  );
 
   const entries = ctx.db.select().from(trash).all();
   const summary: CleanupSummary = {
     trashEntries: entries.length,
-    trashBytes: Number(ctx.db.select({ n: sum(files.size) }).from(files).where(isNotNull(files.trashId)).get()?.n ?? 0),
+    trashBytes: Number(
+      ctx.db
+        .select({ n: sum(files.size) })
+        .from(files)
+        .where(isNotNull(files.trashId))
+        .get()?.n ?? 0,
+    ),
     missingStls: ctx.db.select({ id: files.id }).from(files).where(longMissingFiles).all().length,
     missingModels: ctx.db.select({ id: models.id }).from(models).where(longMissingModels).all().length,
     missingDays: MISSING_DAYS,
@@ -253,7 +286,15 @@ export async function cleanUp(ctx: LibraryContext, { preview = false, now = new 
 
   ctx.db.transaction((tx) => {
     // Deleting the entries cascades to their records, Items, tags and photos.
-    if (entries.length > 0) tx.delete(trash).where(inArray(trash.id, entries.map((e) => e.id))).run();
+    if (entries.length > 0)
+      tx.delete(trash)
+        .where(
+          inArray(
+            trash.id,
+            entries.map((e) => e.id),
+          ),
+        )
+        .run();
     tx.delete(files).where(longMissingFiles).run();
     tx.delete(models).where(longMissingModels).run();
     pruneTags(tx);

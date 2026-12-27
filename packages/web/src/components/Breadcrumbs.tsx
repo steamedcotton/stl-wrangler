@@ -3,7 +3,10 @@ import { routeHref } from '../lib/route';
 /** Library › folder › folder › `current`. Every folder is a link. */
 export function Breadcrumbs({ folder, current }: { folder: string; current?: string }) {
   const parts = folder === '' ? [] : folder.split('/');
-  const trail = [{ name: 'Library', path: '' }, ...parts.map((name, i) => ({ name, path: parts.slice(0, i + 1).join('/') }))];
+  const trail = [
+    { name: 'Library', path: '' },
+    ...parts.map((name, i) => ({ name, path: parts.slice(0, i + 1).join('/') })),
+  ];
   return (
     <nav className="breadcrumbs" aria-label="Folder">
       {trail.map((crumb, i) => {

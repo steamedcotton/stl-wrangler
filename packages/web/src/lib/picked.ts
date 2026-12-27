@@ -62,7 +62,9 @@ async function walk(entry: FileSystemEntry, prefix: string, out: PickedFile[]): 
 
 export async function filesFromDrop(data: DataTransfer): Promise<PickedFile[]> {
   // Entries must be taken synchronously, before the event handler returns.
-  const entries = [...data.items].map((item) => item.webkitGetAsEntry()).filter((e): e is FileSystemEntry => e !== null);
+  const entries = [...data.items]
+    .map((item) => item.webkitGetAsEntry())
+    .filter((e): e is FileSystemEntry => e !== null);
   const out: PickedFile[] = [];
   for (const entry of entries) await walk(entry, '', out);
   return out;

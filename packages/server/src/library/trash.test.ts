@@ -41,7 +41,8 @@ async function library(contents: Record<string, string>) {
 const onDisk = (rel: string) => existsSync(path.join(root, rel));
 const names = async (folder: string) => (await listFolder(ctx, folder))!.items.map((i) => i.name);
 const entry = (name: string) => listTrash(ctx).find((e) => e.name === name)!;
-const trashFolders = () => (existsSync(path.join(ctx.dataDir, 'trash')) ? readdirSync(path.join(ctx.dataDir, 'trash')) : []);
+const trashFolders = () =>
+  existsSync(path.join(ctx.dataDir, 'trash')) ? readdirSync(path.join(ctx.dataDir, 'trash')) : [];
 
 describe('trash and restore', () => {
   it('moves a Standalone STL to the Trash with its tags, and restores it', async () => {
@@ -54,7 +55,14 @@ describe('trash and restore', () => {
     expect(onDisk('minis/orc.stl')).toBe(false);
     expect(await names('minis')).toEqual(['elf.stl']);
     expect(listTrash(ctx)).toEqual([
-      expect.objectContaining({ kind: 'stl', name: 'orc.stl', originalPath: 'minis/orc.stl', size: 3, stlCount: 1, modelName: null }),
+      expect.objectContaining({
+        kind: 'stl',
+        name: 'orc.stl',
+        originalPath: 'minis/orc.stl',
+        size: 3,
+        stlCount: 1,
+        modelName: null,
+      }),
     ]);
     // The watcher's 'unlink' for the old path finds nothing to change.
     fileGone(db, 'minis/orc.stl');
@@ -158,7 +166,11 @@ describe('trash and restore', () => {
     ]);
     expect([onDisk('dragon/body.stl'), listTrash(ctx)]).toEqual([true, []]);
     await trashPaths(ctx, ['dragon', 'dragon/body.stl', 'orc.stl']);
-    expect(listTrash(ctx).map((e) => e.name).sort()).toEqual(['dragon', 'orc.stl']);
+    expect(
+      listTrash(ctx)
+        .map((e) => e.name)
+        .sort(),
+    ).toEqual(['dragon', 'orc.stl']);
   });
 
   it('refuses paths that aren’t Models or STLs', async () => {
@@ -213,7 +225,14 @@ describe('clean-up', () => {
     expect(await cleanUp(ctx, { now })).toEqual(expected);
 
     expect([listTrash(ctx), trashFolders()]).toEqual([[], []]);
-    expect(db.select({ path: files.path }).from(files).all().map((f) => f.path).sort()).toEqual(['elf.stl', 'gone-recent.stl']);
+    expect(
+      db
+        .select({ path: files.path })
+        .from(files)
+        .all()
+        .map((f) => f.path)
+        .sort(),
+    ).toEqual(['elf.stl', 'gone-recent.stl']);
     expect(db.select().from(tags).all()).toEqual([]);
     expect(readdirSync(path.join(ctx.dataDir, 'photos'))).toEqual([]);
   });
@@ -222,7 +241,10 @@ describe('clean-up', () => {
     await library({ 'dragon/body.stl': 'body' });
     const m = markModel(db, root, 'dragon');
     const now = new Date();
-    db.update(models).set({ missingSince: new Date(now.getTime() - 40 * 86_400_000) }).where(eq(models.id, m.id)).run();
+    db.update(models)
+      .set({ missingSince: new Date(now.getTime() - 40 * 86_400_000) })
+      .where(eq(models.id, m.id))
+      .run();
 
     expect((await cleanUp(ctx, { now })).missingModels).toBe(1);
     expect(db.select().from(models).all()).toEqual([]);
@@ -234,9 +256,15 @@ describe('trash routes', () => {
     await library({ 'orc.stl': 'orc' });
     const app = await buildApp(ctx);
 
-    const preview = await app.inject({ method: 'POST', url: '/api/trash', payload: { paths: ['orc.stl'], preview: true } });
+    const preview = await app.inject({
+      method: 'POST',
+      url: '/api/trash',
+      payload: { paths: ['orc.stl'], preview: true },
+    });
     expect([preview.statusCode, onDisk('orc.stl')]).toEqual([200, true]);
-    expect((await app.inject({ method: 'POST', url: '/api/trash', payload: { paths: ['orc.stl'] } })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'POST', url: '/api/trash', payload: { paths: ['orc.stl'] } })).statusCode).toBe(
+      200,
+    );
     const [e] = (await app.inject('/api/trash')).json<{ id: number }[]>();
     expect((await app.inject('/api/cleanup')).json()).toMatchObject({ trashEntries: 1 });
 
@@ -246,7 +274,10 @@ describe('trash routes', () => {
     expect((await app.inject({ method: 'POST', url: '/api/trash', payload: { paths: [] } })).statusCode).toBe(400);
 
     await app.inject({ method: 'POST', url: '/api/trash', payload: { paths: ['orc.stl'] } });
-    expect((await app.inject({ method: 'POST', url: '/api/cleanup' })).json()).toMatchObject({ trashEntries: 1, trashBytes: 3 });
+    expect((await app.inject({ method: 'POST', url: '/api/cleanup' })).json()).toMatchObject({
+      trashEntries: 1,
+      trashBytes: 3,
+    });
     expect((await app.inject('/api/trash')).json()).toEqual([]);
   });
 });

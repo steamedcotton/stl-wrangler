@@ -36,7 +36,10 @@ export interface IncomingFile {
 
 /** Checks a relative upload path segment by segment. Returns it normalized. */
 function uploadPath(raw: string): string {
-  const segments = raw.replaceAll('\\', '/').split('/').filter((s) => s !== '');
+  const segments = raw
+    .replaceAll('\\', '/')
+    .split('/')
+    .filter((s) => s !== '');
   if (segments.length === 0) throw new DomainError('The file has no name');
   const clean = segments.map(validName).join('/');
   if (!isStl(clean)) throw new DomainError('Only STL files can be added');
@@ -102,7 +105,15 @@ export class Uploads {
           // Drain it, or the rest of the request never arrives.
           stream.resume();
           await finished(stream);
-          staged.push({ index, path: raw, size: 0, rejected: (err as Error).message, duplicates: [], duplicatesInUpload: [], renamedTo: null });
+          staged.push({
+            index,
+            path: raw,
+            size: 0,
+            rejected: (err as Error).message,
+            duplicates: [],
+            duplicatesInUpload: [],
+            renamedTo: null,
+          });
           hashes.push(null);
           continue;
         }
@@ -128,7 +139,15 @@ export class Uploads {
           .sort();
         const duplicatesInUpload = staged.filter((_, i) => hashes[i] === hash).map((f) => f.path);
         const saveAs = await freePath(this.ctx.libraryRoot, folder, rel, planned);
-        staged.push({ index, path: rel, size, rejected: null, duplicates, duplicatesInUpload, renamedTo: saveAs === rel ? null : saveAs });
+        staged.push({
+          index,
+          path: rel,
+          size,
+          rejected: null,
+          duplicates,
+          duplicatesInUpload,
+          renamedTo: saveAs === rel ? null : saveAs,
+        });
         hashes.push(hash);
       }
     } catch (err) {
@@ -142,7 +161,10 @@ export class Uploads {
   }
 
   /** Adds staged files to the library, optionally as a new Model. */
-  async commit(id: string, { skip = [], newModel }: { skip?: number[]; newModel?: string } = {}): Promise<CommitUploadResult> {
+  async commit(
+    id: string,
+    { skip = [], newModel }: { skip?: number[]; newModel?: string } = {},
+  ): Promise<CommitUploadResult> {
     const upload = this.staged.get(id);
     if (!upload) throw new DomainError('This upload has expired. Please upload the files again.');
     const chosen = upload.files.filter((f) => f.rejected === null && !skip.includes(f.index));
@@ -153,7 +175,8 @@ export class Uploads {
     let folder = upload.folder;
     if (newModel !== undefined) {
       const enclosing = containingModel(this.ctx.db, joinPath(folder, '_'));
-      if (enclosing) throw new DomainError(`A Model can’t be made inside the Model ${path.posix.basename(enclosing.path)}`);
+      if (enclosing)
+        throw new DomainError(`A Model can’t be made inside the Model ${path.posix.basename(enclosing.path)}`);
       folder = await createFolder(this.ctx, folder, newModel);
     }
 

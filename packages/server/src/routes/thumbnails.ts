@@ -17,9 +17,8 @@ export async function thumbnailRoutes(app: FastifyInstance, opts: LibraryContext
   );
 
   /** What the browser should render next. `prefer` is the folder being looked at. */
-  app.get<{ Querystring: { prefer?: string } }>(
-    '/api/thumbnails/missing',
-    async (req): Promise<ThumbnailJob[]> => missingThumbnails(db, dataDir, req.query.prefer),
+  app.get<{ Querystring: { prefer?: string } }>('/api/thumbnails/missing', async (req): Promise<ThumbnailJob[]> =>
+    missingThumbnails(db, dataDir, req.query.prefer),
   );
 
   app.get<{ Params: { hash: string } }>('/api/thumbnails/:hash', async (req, reply) => {

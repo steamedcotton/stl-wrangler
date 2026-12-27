@@ -75,7 +75,9 @@ function presentFilesAt(conn: Conn, relPath: string) {
   return conn
     .select()
     .from(files)
-    .where(and(isNull(files.missingSince), or(eq(files.path, relPath), sql`instr(${files.path}, ${relPath + '/'}) = 1`)))
+    .where(
+      and(isNull(files.missingSince), or(eq(files.path, relPath), sql`instr(${files.path}, ${relPath + '/'}) = 1`)),
+    )
     .all();
 }
 
@@ -137,7 +139,8 @@ async function checkMoves(ctx: LibraryContext, moves: Move[]): Promise<string[]>
     const destModel = containingModel(ctx.db, to);
     if (isDir && destModel) {
       const nested = presentModels(ctx.db).find((m) => m.path === from || isInside(m.path, from));
-      if (nested) throw new DomainError(`Models can’t contain Models: ${nested.path} can’t go inside ${destModel.path}`);
+      if (nested)
+        throw new DomainError(`Models can’t contain Models: ${nested.path} can’t go inside ${destModel.path}`);
     }
     if (destModel?.id === sourceModel?.id) continue;
 
@@ -254,12 +257,15 @@ export function unmark(ctx: LibraryContext, modelId: number, { preview = false }
 
     const warnings: string[] = [];
     if (tagNames.length > 0) {
-      warnings.push(`Each of its ${plural(parts.length, 'STL')} will get the Model’s tags: ${tagNames.map((t) => `#${t}`).join(' ')}.`);
+      warnings.push(
+        `Each of its ${plural(parts.length, 'STL')} will get the Model’s tags: ${tagNames.map((t) => `#${t}`).join(' ')}.`,
+      );
     }
     if (photoCount > 0 && largest) {
-      warnings.push(`Its ${plural(photoCount, 'photo')} will go to its largest STL, ${path.posix.basename(largest.path)}.`);
+      warnings.push(
+        `Its ${plural(photoCount, 'photo')} will go to its largest STL, ${path.posix.basename(largest.path)}.`,
+      );
     }
     return warnings;
   });
 }
-

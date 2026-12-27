@@ -47,7 +47,9 @@ export function tagNames(db: Db, target: Target): string[] {
 }
 
 export function addPhoto(db: Db, target: Target, storedName: string): void {
-  db.insert(photos).values({ itemId: itemOf(db, target)!.id, storedName, createdAt: new Date() }).run();
+  db.insert(photos)
+    .values({ itemId: itemOf(db, target)!.id, storedName, createdAt: new Date() })
+    .run();
 }
 
 export function photoNames(db: Db, target: Target): string[] {

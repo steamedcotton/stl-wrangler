@@ -16,7 +16,11 @@ export async function filesRoutes(app: FastifyInstance, ctx: LibraryContext) {
   });
 
   app.get<{ Params: { id: string } }>('/api/files/:id/content', async (req, reply) => {
-    const row = db.select().from(files).where(eq(files.id, Number(req.params.id))).get();
+    const row = db
+      .select()
+      .from(files)
+      .where(eq(files.id, Number(req.params.id)))
+      .get();
     if (!row || row.missingSince) return reply.code(404).send({ error: 'Not found' });
     return reply.type('model/stl').send(createReadStream(toAbsolute(libraryRoot, row.path)));
   });

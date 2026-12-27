@@ -34,7 +34,14 @@ export function normalizeTag(input: string): string {
 export function pruneTags(conn: Conn): void {
   conn
     .delete(tags)
-    .where(notExists(conn.select({ one: sql`1` }).from(itemTags).where(eq(itemTags.tagId, tags.id))))
+    .where(
+      notExists(
+        conn
+          .select({ one: sql`1` })
+          .from(itemTags)
+          .where(eq(itemTags.tagId, tags.id)),
+      ),
+    )
     .run();
 }
 
@@ -57,14 +64,29 @@ export function tagItems(
     if (found.length !== ids.length) throw new DomainError('Some of these Items no longer exist');
 
     if (remove.length > 0) {
-      const removeIds = tx.select({ id: tags.id }).from(tags).where(inArray(tags.name, remove)).all().map((t) => t.id);
+      const removeIds = tx
+        .select({ id: tags.id })
+        .from(tags)
+        .where(inArray(tags.name, remove))
+        .all()
+        .map((t) => t.id);
       if (removeIds.length > 0) {
-        tx.delete(itemTags).where(and(inArray(itemTags.itemId, ids), inArray(itemTags.tagId, removeIds))).run();
+        tx.delete(itemTags)
+          .where(and(inArray(itemTags.itemId, ids), inArray(itemTags.tagId, removeIds)))
+          .run();
       }
     }
     if (add.length > 0) {
-      tx.insert(tags).values(add.map((name) => ({ name }))).onConflictDoNothing().run();
-      const addIds = tx.select({ id: tags.id }).from(tags).where(inArray(tags.name, add)).all().map((t) => t.id);
+      tx.insert(tags)
+        .values(add.map((name) => ({ name })))
+        .onConflictDoNothing()
+        .run();
+      const addIds = tx
+        .select({ id: tags.id })
+        .from(tags)
+        .where(inArray(tags.name, add))
+        .all()
+        .map((t) => t.id);
       tx.insert(itemTags)
         .values(ids.flatMap((itemId) => addIds.map((tagId) => ({ itemId, tagId }))))
         .onConflictDoNothing()

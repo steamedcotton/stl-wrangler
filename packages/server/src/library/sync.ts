@@ -54,12 +54,19 @@ export async function fileSeen(db: Db, libraryRoot: string, relPath: string, kno
       .get();
     if (moved) {
       if (moved.modelId !== null) noteMovedPart(tx, moved.modelId, moved.path, relPath);
-      tx.update(files).set({ ...fields, path: relPath }).where(eq(files.id, moved.id)).run();
+      tx.update(files)
+        .set({ ...fields, path: relPath })
+        .where(eq(files.id, moved.id))
+        .run();
       reconcileMembership(tx, { ...moved, ...fields, path: relPath });
       return;
     }
 
-    const row = tx.insert(files).values({ ...fields, path: relPath }).returning().get();
+    const row = tx
+      .insert(files)
+      .values({ ...fields, path: relPath })
+      .returning()
+      .get();
     reconcileMembership(tx, row);
   });
 }

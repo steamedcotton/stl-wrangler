@@ -57,7 +57,13 @@ async function render(url: string): Promise<Blob> {
     rim.position.set(-radius * 2, radius, -radius * 2);
 
     const scene = new Scene();
-    scene.add(new Mesh(geometry, material), new AmbientLight('#ffffff', 0.35), new HemisphereLight('#ffffff', '#445', 0.8), key, rim);
+    scene.add(
+      new Mesh(geometry, material),
+      new AmbientLight('#ffffff', 0.35),
+      new HemisphereLight('#ffffff', '#445', 0.8),
+      key,
+      rim,
+    );
     getRenderer().render(scene, camera);
     return await canvas.convertToBlob({ type: 'image/png' });
   } finally {

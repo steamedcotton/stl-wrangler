@@ -136,9 +136,21 @@ async function modelCover(ctx: LibraryContext, m: ModelRow, item: ItemRow, parts
 
 export async function modelSummaries(ctx: LibraryContext, rows: ModelRow[]): Promise<ItemSummary[]> {
   if (rows.length === 0) return [];
-  const itemRows = ctx.db.select().from(items).where(inArray(items.modelId, rows.map((m) => m.id))).all();
+  const itemRows = ctx.db
+    .select()
+    .from(items)
+    .where(
+      inArray(
+        items.modelId,
+        rows.map((m) => m.id),
+      ),
+    )
+    .all();
   const itemByModel = new Map(itemRows.map((i) => [i.modelId!, i]));
-  const tagMap = tagsByItem(ctx.db, itemRows.map((i) => i.id));
+  const tagMap = tagsByItem(
+    ctx.db,
+    itemRows.map((i) => i.id),
+  );
 
   return Promise.all(
     rows.map(async (m) => {
@@ -164,9 +176,21 @@ export async function modelSummaries(ctx: LibraryContext, rows: ModelRow[]): Pro
 
 export function stlSummaries(ctx: LibraryContext, rows: FileRow[]): ItemSummary[] {
   if (rows.length === 0) return [];
-  const itemRows = ctx.db.select().from(items).where(inArray(items.fileId, rows.map((f) => f.id))).all();
+  const itemRows = ctx.db
+    .select()
+    .from(items)
+    .where(
+      inArray(
+        items.fileId,
+        rows.map((f) => f.id),
+      ),
+    )
+    .all();
   const itemByFile = new Map(itemRows.map((i) => [i.fileId!, i]));
-  const tagMap = tagsByItem(ctx.db, itemRows.map((i) => i.id));
+  const tagMap = tagsByItem(
+    ctx.db,
+    itemRows.map((i) => i.id),
+  );
 
   return rows.flatMap((f) => {
     const item = itemByFile.get(f.id);
@@ -185,7 +209,8 @@ export function stlSummaries(ctx: LibraryContext, rows: FileRow[]): ItemSummary[
         tags: tagMap.get(id) ?? [],
         // A Standalone STL's only possible chosen Cover is a Print Photo.
         coverUrl:
-          (item.coverPhotoId !== null && photoPreviewUrl(ctx.db, item.coverPhotoId)) || thumbnailUrl(ctx.dataDir, f.hash),
+          (item.coverPhotoId !== null && photoPreviewUrl(ctx.db, item.coverPhotoId)) ||
+          thumbnailUrl(ctx.dataDir, f.hash),
       },
     ];
   });
@@ -228,7 +253,11 @@ export async function listFolder(ctx: LibraryContext, folder: string): Promise<F
     .map((p) => ({
       name: path.posix.basename(p),
       path: p,
-      stlCount: ctx.db.select({ n: count() }).from(files).where(and(isNull(files.missingSince), under(p))).get()!.n,
+      stlCount: ctx.db
+        .select({ n: count() })
+        .from(files)
+        .where(and(isNull(files.missingSince), under(p)))
+        .get()!.n,
     }))
     .sort((a, b) => byName(a.name, b.name));
 
@@ -277,6 +306,7 @@ export function stlDetail(ctx: LibraryContext, fileId: number): StlDetail | null
   const [item] = stlSummaries(ctx, [file]);
   if (!item) return null;
   const itemRow = ctx.db.select().from(items).where(eq(items.id, item.id)).get()!;
-  const cover: CoverChoice | null = itemRow.coverPhotoId !== null ? { kind: 'photo', photoId: itemRow.coverPhotoId } : null;
+  const cover: CoverChoice | null =
+    itemRow.coverPhotoId !== null ? { kind: 'photo', photoId: itemRow.coverPhotoId } : null;
   return { item, file: toLibraryFile(ctx.dataDir, file), photos: listPhotos(ctx.db, item.id), cover };
 }

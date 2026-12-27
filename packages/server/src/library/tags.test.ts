@@ -137,6 +137,10 @@ it('routes tag Items and list tags', async () => {
   const list = await app.inject({ method: 'GET', url: '/api/tags' });
   expect(list.json<TagCount[]>()).toEqual([{ name: 'miniature', count: 1 }]);
 
-  const bad = await app.inject({ method: 'POST', url: '/api/items/tags', payload: { items: [itemId('orc.stl')], add: ['!!!'] } });
+  const bad = await app.inject({
+    method: 'POST',
+    url: '/api/items/tags',
+    payload: { items: [itemId('orc.stl')], add: ['!!!'] },
+  });
   expect(bad.statusCode).toBe(400);
 });

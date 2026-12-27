@@ -30,7 +30,14 @@ export function isInside(relPath: string, folder: string): boolean {
 /** True for a library-relative path in canonical form: no '.', '..', '//', or leading/trailing '/'. */
 export function isNormalized(relPath: string): boolean {
   if (relPath === '') return true;
-  return path.posix.normalize(relPath) === relPath && !relPath.startsWith('/') && !relPath.endsWith('/') && relPath !== '.' && !relPath.startsWith('../') && relPath !== '..';
+  return (
+    path.posix.normalize(relPath) === relPath &&
+    !relPath.startsWith('/') &&
+    !relPath.endsWith('/') &&
+    relPath !== '.' &&
+    !relPath.startsWith('../') &&
+    relPath !== '..'
+  );
 }
 
 /** The folder containing `relPath` ('' for the library root). */

@@ -39,12 +39,19 @@ async function multipart(uploads: Record<string, string>) {
   form.append('paths', JSON.stringify(Object.keys(uploads)));
   for (const [rel, body] of Object.entries(uploads)) form.append('file', new Blob([body]), path.posix.basename(rel));
   const request = new Request('http://localhost/', { method: 'POST', body: form });
-  return { payload: Buffer.from(await request.arrayBuffer()), headers: { 'content-type': request.headers.get('content-type')! } };
+  return {
+    payload: Buffer.from(await request.arrayBuffer()),
+    headers: { 'content-type': request.headers.get('content-type')! },
+  };
 }
 
 async function stage(uploads: Record<string, string>, folder = '') {
   const app = await buildApp({ db, libraryRoot: root, dataDir });
-  const res = await app.inject({ method: 'POST', url: `/api/uploads?folder=${encodeURIComponent(folder)}`, ...(await multipart(uploads)) });
+  const res = await app.inject({
+    method: 'POST',
+    url: `/api/uploads?folder=${encodeURIComponent(folder)}`,
+    ...(await multipart(uploads)),
+  });
   expect(res.statusCode, res.body).toBe(200);
   const staged = res.json<StagedUpload>();
   const commit = async (body: object = {}, status = 200) => {
@@ -105,7 +112,12 @@ describe('uploads', () => {
   });
 
   it('rejects files that are not STLs or have unusable paths, and keeps the rest', async () => {
-    const { staged, commit } = await stage({ 'notes.txt': 'hi', '../escape.stl': 'x', '.hidden.stl': 'x', 'ok.stl': 'ok' });
+    const { staged, commit } = await stage({
+      'notes.txt': 'hi',
+      '../escape.stl': 'x',
+      '.hidden.stl': 'x',
+      'ok.stl': 'ok',
+    });
 
     expect(staged.files.map((f) => [f.path, f.rejected !== null])).toEqual([
       ['notes.txt', true],
@@ -128,7 +140,11 @@ describe('uploads', () => {
     const result = await commit({ newModel: 'Red Dragon' });
 
     const model = modelByPath(db, 'Red Dragon');
-    expect(result).toEqual({ folder: 'Red Dragon', paths: ['Red Dragon/body.stl', 'Red Dragon/arms/left.stl'], modelId: model.id });
+    expect(result).toEqual({
+      folder: 'Red Dragon',
+      paths: ['Red Dragon/body.stl', 'Red Dragon/arms/left.stl'],
+      modelId: model.id,
+    });
     expect(fileByPath(db, 'Red Dragon/arms/left.stl').modelId).toBe(model.id);
   });
 
@@ -163,7 +179,11 @@ describe('uploads', () => {
   it('refuses a destination outside the library or in the data folder', async () => {
     const app = await buildApp({ db, libraryRoot: root, dataDir });
     for (const folder of ['..', '.stl-wrangler', 'missing']) {
-      const res = await app.inject({ method: 'POST', url: `/api/uploads?folder=${folder}`, ...(await multipart({ 'a.stl': 'a' })) });
+      const res = await app.inject({
+        method: 'POST',
+        url: `/api/uploads?folder=${folder}`,
+        ...(await multipart({ 'a.stl': 'a' })),
+      });
       expect(res.statusCode).toBe(400);
     }
   });

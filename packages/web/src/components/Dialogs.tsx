@@ -46,9 +46,7 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
   return (
     <DialogsContext value={dialogs}>
       {children}
-      {open?.kind === 'prompt' && (
-        <PromptDialog {...open} onDone={(v) => close(open.resolve, v)} />
-      )}
+      {open?.kind === 'prompt' && <PromptDialog {...open} onDone={(v) => close(open.resolve, v)} />}
       {open?.kind === 'confirm' && (
         <Modal title={open.title} onCancel={() => close(open.resolve, false)}>
           <ul className="warnings">
@@ -84,7 +82,14 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function PromptDialog({ title, label, initial = '', confirmLabel, selectTo, onDone }: PromptOptions & { onDone: (v: string | null) => void }) {
+function PromptDialog({
+  title,
+  label,
+  initial = '',
+  confirmLabel,
+  selectTo,
+  onDone,
+}: PromptOptions & { onDone: (v: string | null) => void }) {
   const [value, setValue] = useState(initial);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -118,7 +123,12 @@ function PromptDialog({ title, label, initial = '', confirmLabel, selectTo, onDo
 }
 
 /** Browse to a destination folder (a plain folder or a Model). */
-function FolderPicker({ title, confirmLabel, moving, onDone }: PickFolderOptions & { onDone: (v: string | null) => void }) {
+function FolderPicker({
+  title,
+  confirmLabel,
+  moving,
+  onDone,
+}: PickFolderOptions & { onDone: (v: string | null) => void }) {
   const [folder, setFolder] = useState('');
   const [created, setCreated] = useState(0);
   const [newName, setNewName] = useState<string | null>(null);

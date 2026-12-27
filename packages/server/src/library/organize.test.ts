@@ -67,7 +67,9 @@ describe('moving', () => {
     await fileSeen(db, root, 'minis/orc.stl');
 
     expect(onDisk('minis/orc.stl')).toBe(true);
-    expect(db.select().from(files).all()).toEqual([expect.objectContaining({ id: orc.id, path: 'minis/orc.stl', missingSince: null })]);
+    expect(db.select().from(files).all()).toEqual([
+      expect.objectContaining({ id: orc.id, path: 'minis/orc.stl', missingSince: null }),
+    ]);
     expect(tagNames(db, { fileId: orc.id })).toEqual(['miniature']);
   });
 
@@ -101,7 +103,9 @@ describe('moving', () => {
     await library({ 'dragon/body.stl': 'body', 'dragon/tail.stl': 'tail' });
     markModel(db, root, 'dragon');
 
-    expect(await moveInto(ctx(), ['dragon/tail.stl'], '')).toEqual(['tail.stl will leave the Model dragon and start with no tags.']);
+    expect(await moveInto(ctx(), ['dragon/tail.stl'], '')).toEqual([
+      'tail.stl will leave the Model dragon and start with no tags.',
+    ]);
     const tail = fileByPath(db, 'tail.stl');
     expect(tail.modelId).toBeNull();
     expect(itemOf(db, { fileId: tail.id })).toBeDefined();
@@ -135,7 +139,8 @@ describe('moving', () => {
     markModel(db, root, 'dragon');
     markModel(db, root, 'castle');
 
-    const refuse = (paths: string[], to: string, why: RegExp) => expect(moveInto(ctx(), paths, to)).rejects.toThrow(why);
+    const refuse = (paths: string[], to: string, why: RegExp) =>
+      expect(moveInto(ctx(), paths, to)).rejects.toThrow(why);
     await refuse(['folder'], 'folder/inner', /into itself/);
     await refuse(['castle'], 'dragon', /can’t contain Models/);
     await refuse(['a.stl', 'x/a.stl'], 'folder', /both end up/);
@@ -155,7 +160,13 @@ describe('moving', () => {
 
     await moveInto(ctx(), ['orc.stl'], 'minis');
 
-    expect(db.select().from(files).all().map((f) => [f.path, f.id === old.id])).toEqual([['minis/orc.stl', false]]);
+    expect(
+      db
+        .select()
+        .from(files)
+        .all()
+        .map((f) => [f.path, f.id === old.id]),
+    ).toEqual([['minis/orc.stl', false]]);
   });
 });
 
@@ -196,7 +207,14 @@ describe('markModels', () => {
     expect(db.select().from(models).all()).toEqual([]);
 
     markModels(ctx(), ['a', 'b']);
-    expect(db.select().from(models).all().map((m) => m.path).sort()).toEqual(['a', 'b']);
+    expect(
+      db
+        .select()
+        .from(models)
+        .all()
+        .map((m) => m.path)
+        .sort(),
+    ).toEqual(['a', 'b']);
   });
 
   it('refuses nesting within one batch', async () => {
@@ -252,10 +270,12 @@ describe('routes', () => {
     expect(onDisk('minis/orc.stl')).toBe(true);
 
     const broken = await post('/api/rename', { path: 'minis/orc.stl', name: '../escape.stl' });
-    expect([broken.statusCode, broken.json<{ error: string }>().error]).toEqual([400, 'Not a valid name: “../escape.stl”']);
+    expect([broken.statusCode, broken.json<{ error: string }>().error]).toEqual([
+      400,
+      'Not a valid name: “../escape.stl”',
+    ]);
     expect((await post('/api/move', { paths: [], to: 'minis' })).statusCode).toBe(400);
     expect((await post('/api/folders', { name: 'new' })).statusCode).toBe(400);
     expect((await post('/api/folders', { parent: '', name: 'new' })).statusCode).toBe(201);
   });
 });
-

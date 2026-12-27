@@ -76,14 +76,12 @@ export function UploadReview({
       )}
       {duplicates.length > 0 && (
         <p className="upload-warning">
-          {duplicates.length === 1 ? '1 file is a Duplicate' : `${duplicates.length} files are Duplicates`} of STLs
-          you already have.{' '}
+          {duplicates.length === 1 ? '1 file is a Duplicate' : `${duplicates.length} files are Duplicates`} of STLs you
+          already have.{' '}
           <button
             type="button"
             className="link"
-            onClick={() =>
-              setInclude((s) => new Set([...s].filter((i) => !duplicates.some((d) => d.index === i))))
-            }
+            onClick={() => setInclude((s) => new Set([...s].filter((i) => !duplicates.some((d) => d.index === i))))}
           >
             Leave them out
           </button>
@@ -105,9 +103,7 @@ export function UploadReview({
               <small>{f.rejected === null && formatBytes(f.size)}</small>
             </label>
             {f.rejected && <div className="upload-note">{f.rejected}</div>}
-            {f.duplicates.length > 0 && (
-              <div className="upload-note warn">Same as {f.duplicates.join(', ')}</div>
-            )}
+            {f.duplicates.length > 0 && <div className="upload-note warn">Same as {f.duplicates.join(', ')}</div>}
             {f.duplicatesInUpload.length > 0 && (
               <div className="upload-note warn">Same as {f.duplicatesInUpload.join(', ')} in this upload</div>
             )}

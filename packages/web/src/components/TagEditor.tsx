@@ -45,8 +45,16 @@ export function TagEditor({ items, onDone }: { items: TagTarget[]; onDone: (v: T
         {chips.map((chip) => (
           <li key={chip.name} className={chip.coverage}>
             {chip.coverage === 'some' ? (
-              <button type="button" className="chip-label" title="Give this tag to all of them" onClick={() => add(chip.name)}>
-                #{chip.name} <small>{chip.count}/{items.length}</small>
+              <button
+                type="button"
+                className="chip-label"
+                title="Give this tag to all of them"
+                onClick={() => add(chip.name)}
+              >
+                #{chip.name}{' '}
+                <small>
+                  {chip.count}/{items.length}
+                </small>
               </button>
             ) : (
               <span className="chip-label">#{chip.name}</span>

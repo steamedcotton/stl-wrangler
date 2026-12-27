@@ -34,7 +34,11 @@ it('lists files and serves their contents', async () => {
 });
 
 it('lists Duplicates, grouped by contents', async () => {
-  for (const [rel, body] of [['a.stl', 'same'], ['b/a-copy.stl', 'same'], ['unique.stl', 'other']] as const) {
+  for (const [rel, body] of [
+    ['a.stl', 'same'],
+    ['b/a-copy.stl', 'same'],
+    ['unique.stl', 'other'],
+  ] as const) {
     await mkdir(path.dirname(path.join(root, rel)), { recursive: true });
     await writeFile(path.join(root, rel), body);
     await fileSeen(db, root, rel);

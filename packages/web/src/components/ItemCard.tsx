@@ -53,7 +53,9 @@ export function FolderCard({ folder }: { folder: FolderSummary }) {
       <span className="folder-name" title={folder.name}>
         {folder.name}
       </span>
-      <span className="card-meta">{folder.stlCount} STL{folder.stlCount === 1 ? '' : 's'}</span>
+      <span className="card-meta">
+        {folder.stlCount} STL{folder.stlCount === 1 ? '' : 's'}
+      </span>
     </a>
   );
 }

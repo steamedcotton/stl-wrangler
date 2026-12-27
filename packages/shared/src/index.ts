@@ -100,9 +100,7 @@ export interface PrintPhoto {
  * library-relative.
  */
 export type CoverChoice =
-  | { kind: 'photo'; photoId: number }
-  | { kind: 'part'; fileId: number }
-  | { kind: 'image'; path: string };
+  { kind: 'photo'; photoId: number } | { kind: 'part'; fileId: number } | { kind: 'image'; path: string };
 
 export interface ModelDetail {
   item: ItemSummary;

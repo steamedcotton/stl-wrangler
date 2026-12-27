@@ -21,7 +21,10 @@ export function normalizeTag(input: string): string | null {
 
 /** Adds `#tag` to a search query, or takes it out if it's already there. */
 export function toggleTagInQuery(query: string, tag: string): string {
-  const terms = query.trim().split(/\s+/).filter((t) => t !== '');
+  const terms = query
+    .trim()
+    .split(/\s+/)
+    .filter((t) => t !== '');
   const has = terms.some((t) => t.toLowerCase() === `#${tag}`);
   const next = has ? terms.filter((t) => t.toLowerCase() !== `#${tag}`) : [...terms, `#${tag}`];
   return next.join(' ');

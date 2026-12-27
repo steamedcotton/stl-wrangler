@@ -24,7 +24,10 @@ export function ItemsView({ query, version }: { query: string; version: number }
   const { data: tags } = useFetch('tags', version, () => api.tags());
 
   const results = data?.items ?? [];
-  const selection = useSelection(`items:${settled}`, results.map((i) => i.path));
+  const selection = useSelection(
+    `items:${settled}`,
+    results.map((i) => i.path),
+  );
   const chosen = results.filter((i) => selection.isSelected(i.path));
   const selecting = chosen.length > 0;
   const done = (changed: boolean) => changed && selection.clear();
