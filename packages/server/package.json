@@ -1,0 +1,27 @@
+{
+  "name": "@stl-wrangler/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "db:generate": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "@fastify/multipart": "^10.1.10",
+    "@fastify/static": "^11.0.0",
+    "@stl-wrangler/shared": "*",
+    "better-sqlite3": "^13.2.0",
+    "chokidar": "^6.0.1",
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^5.12.10",
+    "xxhash-wasm": "^1.1.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "drizzle-kit": "^0.31.11",
+    "tsx": "^4.23.16"
+  }
+}

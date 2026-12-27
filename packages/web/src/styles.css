@@ -1,0 +1,20 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color-scheme: light dark;
+}
+body { margin: 0; }
+.layout { display: grid; grid-template-columns: 320px 1fr; height: 100vh; }
+.file-list { overflow-y: auto; border-right: 1px solid #8884; padding: 0 12px; }
+.file-list h1 { font-size: 1.1rem; }
+.file-list ul { list-style: none; margin: 0; padding: 0; }
+.file-list button {
+  display: flex; justify-content: space-between; gap: 8px; width: 100%;
+  padding: 6px 8px; border: 0; border-radius: 4px; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.file-list button:hover { background: #8882; }
+.file-list button.active { background: #8884; }
+.file-list small { opacity: 0.6; white-space: nowrap; }
+.viewer { position: relative; min-width: 0; }
+.viewer > p { margin-top: 40vh; text-align: center; opacity: 0.6; }
+.error { color: #d33; }
