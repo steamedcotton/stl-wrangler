@@ -1,3 +1,4 @@
+import { DomainError } from './errors.js';
 import path from 'node:path';
 
 export function isStl(p: string): boolean {
@@ -16,7 +17,7 @@ export function toRelative(libraryRoot: string, absPath: string): string {
 export function toAbsolute(libraryRoot: string, relPath: string): string {
   const abs = path.resolve(libraryRoot, relPath);
   if (abs !== libraryRoot && !abs.startsWith(libraryRoot + path.sep)) {
-    throw new Error(`Path escapes the library: ${relPath}`);
+    throw new DomainError(`Path escapes the library: ${relPath}`);
   }
   return abs;
 }

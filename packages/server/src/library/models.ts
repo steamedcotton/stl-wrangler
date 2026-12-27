@@ -3,6 +3,7 @@ import { statSync } from 'node:fs';
 import path from 'node:path';
 import type { Conn, Db } from '../db/client.js';
 import { files, items, itemTags, models, photos } from '../db/schema.js';
+import { DomainError } from './errors.js';
 import { isInside, toAbsolute } from './paths.js';
 
 // Rules for Models, Parts and Items (see GLOSSARY.md and docs/plan.md):
@@ -10,9 +11,6 @@ import { isInside, toAbsolute } from './paths.js';
 // - Every STL under a Model's folder is a Part. Parts have no Item; the Model does.
 // - A Standalone STL that becomes a Part gives its tags and photos to the Model.
 //   A Part that becomes Standalone starts with no tags.
-
-/** A rule was broken by a request (as opposed to a bug or a disk error). */
-export class DomainError extends Error {}
 
 type FileRow = typeof files.$inferSelect;
 type ModelRow = typeof models.$inferSelect;

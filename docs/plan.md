@@ -34,7 +34,7 @@ Vocabulary is defined in [GLOSSARY.md](../GLOSSARY.md). Key decisions are in [do
 - Detect Duplicates with a query grouped by hash.
 - Tests for every rule above, using `openDb(':memory:')` and `app.inject()`.
 
-### 1. Browse
+### 1. Browse ✅
 - API to list a folder: subfolders plus the Items in it. Endpoints for a Model's details.
 - Thumbnail pipeline:
   - The server lists the hashes that have no Thumbnail.

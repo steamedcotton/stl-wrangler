@@ -6,13 +6,19 @@ import { folderGone, folderSeen, settleModels } from './models.js';
 import { isStl, toRelative } from './paths.js';
 import { fileGone, fileSeen, markVanished } from './sync.js';
 
+export interface WatchOptions {
+  log: (msg: string) => void;
+  /** Called after each change has been applied to the database. */
+  onChange?: () => void;
+}
+
 /**
  * Watches the library and keeps the database in sync. The initial scan
  * (ignoreInitial: false) doubles as the startup reconciliation.
  *
  * Resolves once the initial scan has been queued; files keep hashing after that.
  */
-export function watchLibrary(db: Db, libraryRoot: string, log: (msg: string) => void) {
+export function watchLibrary(db: Db, libraryRoot: string, { log, onChange }: WatchOptions) {
   const dataDir = path.join(libraryRoot, DATA_DIR_NAME);
 
   // Anything that vanished while the app was closed must be Missing before the
@@ -31,6 +37,7 @@ export function watchLibrary(db: Db, libraryRoot: string, log: (msg: string) => 
       .catch((err: unknown) => log(`sync error: ${String(err)}`))
       .then(() => {
         if (--pending === 0) settleModels(db, libraryRoot);
+        onChange?.();
       })
       .catch((err: unknown) => log(`settle error: ${String(err)}`));
   };

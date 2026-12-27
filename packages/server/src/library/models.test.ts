@@ -4,7 +4,8 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDb, type Db } from '../db/client.js';
 import { files, items, models } from '../db/schema.js';
-import { DomainError, folderGone, folderSeen, markModel, settleModels, unmarkModel } from './models.js';
+import { DomainError } from './errors.js';
+import { folderGone, folderSeen, markModel, settleModels, unmarkModel } from './models.js';
 import { fileGone, fileSeen, markVanished } from './sync.js';
 import {
   addPhoto,

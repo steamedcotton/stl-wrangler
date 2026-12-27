@@ -27,3 +27,79 @@ export interface DuplicateGroup {
   /** Two or more, sorted by path. */
   files: LibraryFile[];
 }
+
+/** A Model or a Standalone STL, as shown on a card. */
+export interface ItemSummary {
+  /** The Item's id. */
+  id: number;
+  kind: 'model' | 'stl';
+  /** Set when kind is 'model'. */
+  modelId: number | null;
+  /** Set when kind is 'stl'. */
+  fileId: number | null;
+  /** Folder name for a Model, file name for an STL. */
+  name: string;
+  /** Library-relative path of the Model's folder or the STL. */
+  path: string;
+  /** Total bytes: all present Parts for a Model. */
+  size: number;
+  /** Present Parts for a Model; 1 for an STL. */
+  partCount: number;
+  tags: string[];
+  /** Null until there is something to show (e.g. the Thumbnail isn't rendered yet). */
+  coverUrl: string | null;
+}
+
+/** A plain folder (not a Model) inside the folder being listed. */
+export interface FolderSummary {
+  name: string;
+  path: string;
+  /** STLs anywhere under this folder. */
+  stlCount: number;
+}
+
+export interface FolderListing {
+  /** Library-relative; '' is the library root. */
+  path: string;
+  /**
+   * Set when `path` is a Model's folder or inside one. Models are browsed on
+   * their own page, so the listing is then empty.
+   */
+  modelId: number | null;
+  folders: FolderSummary[];
+  items: ItemSummary[];
+}
+
+/** An STL inside a Model. */
+export interface Part extends LibraryFile {
+  /** Path relative to the Model's folder, e.g. `arms/left.stl`. */
+  partPath: string;
+}
+
+/** An image file found in a Model's folder (for example a designer's render). */
+export interface FolderImage {
+  name: string;
+  path: string;
+  url: string;
+}
+
+export interface ModelDetail {
+  item: ItemSummary;
+  parts: Part[];
+  images: FolderImage[];
+}
+
+export interface StlDetail {
+  item: ItemSummary;
+  file: LibraryFile;
+}
+
+/** An STL whose Thumbnail hasn't been rendered. One per distinct hash. */
+export interface ThumbnailJob {
+  hash: string;
+  /** Any present file with this hash; fetch its contents to render. */
+  fileId: number;
+}
+
+/** Pushed to the browser over `GET /api/events` (server-sent events). */
+export type LibraryEvent = { type: 'changed' } | { type: 'thumbnail'; hash: string };
