@@ -1,7 +1,8 @@
 import type { StagedUpload } from '@stl-wrangler/shared';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { api } from '../lib/api';
-import { filesFromDrop, filesFromInput, prepareUpload, type PickedFile } from '../lib/picked';
+import { filesFromInput, isPhoto, prepareUpload, type PickedFile } from '../lib/picked';
+import { useFileDrop } from '../lib/useFileDrop';
 import { useRefresh } from '../lib/refresh';
 import { routeHref } from '../lib/route';
 import { Modal } from './Modal';
@@ -29,13 +30,17 @@ export interface Uploader {
 /**
  * Uploads into `folder`. `allowNewModel` offers "Put them in a new Model"
  * (not inside a Model). While `enabled` is false, drops are ignored.
+ * `onImages` takes drops of only images (Print Photos).
  */
 export function useUploader(
   folder: string,
-  { allowNewModel, enabled = true }: { allowNewModel: boolean; enabled?: boolean },
+  {
+    allowNewModel,
+    enabled = true,
+    onImages,
+  }: { allowNewModel: boolean; enabled?: boolean; onImages?: (files: File[]) => void },
 ): Uploader {
   const [flow, setFlow] = useState<Flow>({ phase: 'idle' });
-  const [dragging, setDragging] = useState(false);
   const refresh = useRefresh();
   const filesInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
@@ -65,47 +70,13 @@ export function useUploader(
       );
   };
 
-  // Drop anywhere on the page while this view is showing.
-  const startRef = useRef(start);
-  useEffect(() => {
-    startRef.current = start;
-  });
-  useEffect(() => {
-    if (!idle || !enabled) return;
-    let depth = 0;
-    const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files') ?? false;
-    const enter = (e: DragEvent) => {
-      if (!hasFiles(e)) return;
-      depth++;
-      setDragging(true);
-    };
-    const over = (e: DragEvent) => {
-      if (hasFiles(e)) e.preventDefault();
-    };
-    const leave = (e: DragEvent) => {
-      if (hasFiles(e) && --depth <= 0) {
-        depth = 0;
-        setDragging(false);
-      }
-    };
-    const drop = (e: DragEvent) => {
-      if (!hasFiles(e) || !e.dataTransfer) return;
-      e.preventDefault();
-      depth = 0;
-      setDragging(false);
-      void filesFromDrop(e.dataTransfer).then((picked) => startRef.current(picked));
-    };
-    window.addEventListener('dragenter', enter);
-    window.addEventListener('dragover', over);
-    window.addEventListener('dragleave', leave);
-    window.addEventListener('drop', drop);
-    return () => {
-      window.removeEventListener('dragenter', enter);
-      window.removeEventListener('dragover', over);
-      window.removeEventListener('dragleave', leave);
-      window.removeEventListener('drop', drop);
-    };
-  }, [idle, enabled]);
+  // Drop anywhere on the page while this view is showing. Only images, on a
+  // page that takes Print Photos: those go to `onImages`.
+  const dragging = useFileDrop((picked) => {
+    const images = picked.filter((p) => isPhoto(p.file));
+    if (onImages && images.length > 0 && images.length === picked.length) onImages(images.map((p) => p.file));
+    else start(picked);
+  }, idle && enabled);
 
   const onInput = (input: HTMLInputElement | null) => {
     if (input?.files && input.files.length > 0) start(filesFromInput(input.files));
@@ -138,7 +109,10 @@ export function useUploader(
     <>
       {dragging && idle && (
         <div className="drop-overlay" aria-hidden>
-          <p>Drop STLs or a folder to add them to {where}</p>
+          <p>
+            Drop STLs or a folder to add them to {where}
+            {onImages && <>, or photos of your prints</>}
+          </p>
         </div>
       )}
       {flow.phase === 'uploading' && (

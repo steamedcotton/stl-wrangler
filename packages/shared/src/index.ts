@@ -83,15 +83,47 @@ export interface FolderImage {
   url: string;
 }
 
+/** A picture of a real-world print, attached to an Item. */
+export interface PrintPhoto {
+  id: number;
+  /** The photo as uploaded. */
+  url: string;
+  /** A smaller copy for grids; the same as `url` if there is none. */
+  previewUrl: string;
+  originalName: string | null;
+  /** Upload time, ms since the epoch. */
+  createdAt: number;
+}
+
+/**
+ * A Cover the user chose. `part` and `image` are for Models only; `path` is
+ * library-relative.
+ */
+export type CoverChoice =
+  | { kind: 'photo'; photoId: number }
+  | { kind: 'part'; fileId: number }
+  | { kind: 'image'; path: string };
+
 export interface ModelDetail {
   item: ItemSummary;
   parts: Part[];
   images: FolderImage[];
+  photos: PrintPhoto[];
+  /** The chosen Cover, or null for the default (first folder image, else the largest Part's Thumbnail). */
+  cover: CoverChoice | null;
 }
 
 export interface StlDetail {
   item: ItemSummary;
   file: LibraryFile;
+  photos: PrintPhoto[];
+  /** The chosen Cover (a Print Photo), or null for the Thumbnail. */
+  cover: CoverChoice | null;
+}
+
+/** PUT /api/items/:id/cover. Null goes back to the default Cover. */
+export interface SetCoverRequest {
+  cover: CoverChoice | null;
 }
 
 /** An STL whose Thumbnail hasn't been rendered. One per distinct hash. */

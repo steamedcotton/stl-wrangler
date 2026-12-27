@@ -15,6 +15,12 @@ export interface PreparedUpload {
 
 const isStl = (p: string) => p.toLowerCase().endsWith('.stl');
 
+/** True for photo files a browser can show (by type, or by extension when the type is unknown). */
+export function isPhoto(file: { name: string; type: string }): boolean {
+  if (file.type !== '') return file.type.startsWith('image/');
+  return /\.(jpe?g|png|webp|gif|avif|heic|heif)$/i.test(file.name);
+}
+
 /**
  * Keeps only STLs. If they all sit in one top folder (a dropped Model
  * download), strips that folder from the paths and reports its name.

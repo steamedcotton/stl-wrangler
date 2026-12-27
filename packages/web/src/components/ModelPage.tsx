@@ -8,7 +8,12 @@ import { useFetch } from '../lib/useFetch';
 import { useThumbnailFocus } from '../thumbnails/focus';
 import { Breadcrumbs } from './Breadcrumbs';
 import { StlViewer } from './StlViewer';
+import { useState } from 'react';
+import { coverCandidates } from '../lib/covers';
+import { CoverPicker } from './CoverPicker';
+import { Prints } from './Prints';
 import { useUploader } from './Uploader';
+import { usePhotoAdder } from './usePhotoAdder';
 import { useActions } from './useActions';
 
 /** The Part shown in the viewer when none is picked: the largest. */
@@ -19,13 +24,19 @@ function defaultPart(parts: Part[]): Part | undefined {
 export function ModelPage({ id, partId, version }: { id: number; partId: number | null; version: number }) {
   const { data, error } = useFetch(`model:${id}`, version, () => api.model(id));
   const actions = useActions();
-  // Files added here become Parts of this Model.
-  const uploader = useUploader(data?.item.path ?? '', { allowNewModel: false, enabled: data !== undefined });
+  const [choosingCover, setChoosingCover] = useState(false);
+  const photoAdder = usePhotoAdder(data?.item.id);
+  // STLs added here become Parts of this Model; photos become Print Photos.
+  const uploader = useUploader(data?.item.path ?? '', {
+    allowNewModel: false,
+    enabled: data !== undefined,
+    onImages: photoAdder.add,
+  });
   useThumbnailFocus(data?.item.path);
 
   if (error) return <p className="error page">{error}</p>;
   if (!data) return null;
-  const { item, parts, images } = data;
+  const { item, parts, images, photos, cover } = data;
   const selected = parts.find((p) => p.id === partId) ?? defaultPart(parts);
 
   return (
@@ -41,6 +52,9 @@ export function ModelPage({ id, partId, version }: { id: number; partId: number 
         <div className="toolbar inline">
           <button type="button" onClick={() => void actions.editTags([item])}>
             Edit tags
+          </button>
+          <button type="button" onClick={() => setChoosingCover(true)}>
+            Choose cover…
           </button>
           <button type="button" onClick={() => void actions.rename(item.path)}>
             Rename
@@ -99,6 +113,16 @@ export function ModelPage({ id, partId, version }: { id: number; partId: number 
           )}
         </aside>
       </div>
+      <Prints itemId={item.id} photos={photos} cover={cover} adder={photoAdder} />
+      {choosingCover && (
+        <CoverPicker
+          itemId={item.id}
+          current={cover}
+          candidates={coverCandidates(photos, images, parts)}
+          defaultHint="The first image in the folder, else the largest Part"
+          onClose={() => setChoosingCover(false)}
+        />
+      )}
     </section>
   );
 }

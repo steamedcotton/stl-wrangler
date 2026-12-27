@@ -1,7 +1,18 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
 /** A native <dialog> shown modally: Escape cancels, focus is trapped. */
-export function Modal({ title, onCancel, children }: { title: string; onCancel: () => void; children: ReactNode }) {
+export function Modal({
+  title,
+  onCancel,
+  children,
+  className,
+}: {
+  title: string;
+  onCancel: () => void;
+  children: ReactNode;
+  /** Extra class, e.g. for a wider dialog. */
+  className?: string;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -11,7 +22,7 @@ export function Modal({ title, onCancel, children }: { title: string; onCancel: 
   return (
     <dialog
       ref={ref}
-      className="modal"
+      className={className ? `modal ${className}` : 'modal'}
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();

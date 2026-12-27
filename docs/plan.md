@@ -61,8 +61,9 @@ Vocabulary is defined in [GLOSSARY.md](../GLOSSARY.md). Key decisions are in [do
 - Upload by drag and drop into the current folder, plus "Upload as new Model". Duplicate warnings.
 - Done as stage, then commit: files go to `.stl-wrangler/staging/` (hashed while streaming), the user reviews Duplicates and renames (`orc (2).stl`, never overwrite), then they are renamed into place. A dropped folder keeps its subfolders and offers its name for the new Model. Staged uploads expire after an hour and are cleared on start.
 
-### 6. Prints
+### 6. Prints ✅
 - Upload Print Photos into `.stl-wrangler/photos/`. Model page gallery. Set as cover.
+- Done: Prints gallery and photo viewer on Model and STL pages; dropping only images on those pages adds Print Photos. The browser renders an 800px preview per photo (no server-side resizing, as with Thumbnails). "Choose cover…" offers Print Photos, folder images and Part Thumbnails; a choice that stops applying (Part moved out, image deleted) is ignored rather than forgotten. HEIC is refused with a hint to export JPEG.
 
 ### 7. Trash
 - Trash and restore for Items and Parts. A Trash view. Clean-up with the Missing purge.

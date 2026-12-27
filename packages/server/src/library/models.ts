@@ -60,10 +60,19 @@ function addTags(conn: Conn, itemId: number, tagIds: number[]): void {
     .run();
 }
 
-/** Moves the tags and photos of one Item onto another, then deletes the first. */
+/**
+ * Moves the tags and photos of one Item onto another, then deletes the first.
+ * A photo Cover comes along if the other Item has no Cover of its own.
+ */
 function mergeItem(conn: Conn, fromId: number, toId: number): void {
   addTags(conn, toId, tagIdsOf(conn, fromId));
   conn.update(photos).set({ itemId: toId }).where(eq(photos.itemId, fromId)).run();
+  const from = conn.select().from(items).where(eq(items.id, fromId)).get();
+  const to = conn.select().from(items).where(eq(items.id, toId)).get();
+  const toHasCover = to && (to.coverPhotoId ?? to.coverFileId ?? to.coverImage) !== null;
+  if (from?.coverPhotoId != null && !toHasCover) {
+    conn.update(items).set({ coverPhotoId: from.coverPhotoId }).where(eq(items.id, toId)).run();
+  }
   conn.delete(items).where(eq(items.id, fromId)).run();
 }
 
@@ -133,7 +142,8 @@ export function markModel(conn: Conn, libraryRoot: string, folder: string): Mode
 
 /**
  * Turns a Model back into a plain folder. Each Part becomes a Standalone STL
- * with a copy of the Model's tags; the Model's photos go to its largest STL.
+ * with a copy of the Model's tags; the Model's photos, and a photo Cover, go to
+ * its largest STL.
  */
 export function unmarkModel(conn: Conn, modelId: number): void {
   conn.transaction((tx) => {
@@ -155,6 +165,9 @@ export function unmarkModel(conn: Conn, modelId: number): void {
       if (p.id === largest.id) largestItem = itemId;
     }
     tx.update(photos).set({ itemId: largestItem }).where(eq(photos.itemId, modelItem)).run();
+    // A photo Cover follows the photos. A Part or folder image can't be an STL's Cover.
+    const { coverPhotoId } = tx.select().from(items).where(eq(items.id, modelItem)).get()!;
+    if (coverPhotoId !== null) tx.update(items).set({ coverPhotoId }).where(eq(items.id, largestItem)).run();
     // Cascades to the Model's Item and its tags.
     tx.delete(models).where(eq(models.id, modelId)).run();
   });

@@ -61,3 +61,35 @@ it('0001 and 0002 carry existing data over: tags and photos to Items, names into
   const fk = sqlite.prepare("SELECT on_delete FROM pragma_foreign_key_list('files')").get();
   expect(fk).toEqual({ on_delete: 'SET NULL' });
 });
+
+it('0003 rebuilds items without losing tags or photos', async () => {
+  const sqlite = new Database(':memory:');
+  sqlite.pragma('foreign_keys = ON');
+  const db = drizzle(sqlite);
+  migrate(db, { migrationsFolder: await firstMigrations(3) });
+  sqlite.exec(`
+    INSERT INTO files (id, path, hash, size, mtime_ms) VALUES (1, 'orc.stl', 'aa', 1, 1);
+    INSERT INTO items (id, file_id) VALUES (7, 1);
+    INSERT INTO tags (id, name) VALUES (1, 'miniature');
+    INSERT INTO item_tags (item_id, tag_id) VALUES (7, 1);
+    INSERT INTO photos (item_id, stored_name, created_at) VALUES (7, 'painted.jpg', 0);
+  `);
+
+  migrate(db, { migrationsFolder });
+
+  expect(sqlite.prepare('SELECT id, file_id, cover_photo_id FROM items').all()).toEqual([{ id: 7, file_id: 1, cover_photo_id: null }]);
+  expect(sqlite.prepare('SELECT item_id, tag_id FROM item_tags').all()).toEqual([{ item_id: 7, tag_id: 1 }]);
+  expect(sqlite.prepare('SELECT item_id, stored_name, preview_name FROM photos').all()).toEqual([
+    { item_id: 7, stored_name: 'painted.jpg', preview_name: null },
+  ]);
+  expect(sqlite.pragma('foreign_key_check')).toEqual([]);
+  expect(() => sqlite.exec(`UPDATE items SET cover_photo_id = 1, cover_image = 'a.jpg' WHERE id = 7`)).toThrow(/items_one_cover/);
+  // Deleting a photo or file clears a Cover that points at it.
+  sqlite.exec(`UPDATE items SET cover_photo_id = 1 WHERE id = 7; DELETE FROM photos;`);
+  expect(sqlite.prepare('SELECT cover_photo_id FROM items').get()).toEqual({ cover_photo_id: null });
+  const coverFks = sqlite.prepare("SELECT \"from\", on_delete FROM pragma_foreign_key_list('items') WHERE \"from\" LIKE 'cover%' ORDER BY 1").all();
+  expect(coverFks).toEqual([
+    { from: 'cover_file_id', on_delete: 'SET NULL' },
+    { from: 'cover_photo_id', on_delete: 'SET NULL' },
+  ]);
+});

@@ -56,7 +56,17 @@ export const items = sqliteTable(
     fileId: integer('file_id')
       .unique()
       .references(() => files.id, { onDelete: 'cascade' }),
+    // A Cover the user chose; at most one is set. All null: the default Cover.
+    /** One of this Item's Print Photos. */
+    coverPhotoId: integer('cover_photo_id').references((): AnySQLiteColumn => photos.id, { onDelete: 'set null' }),
+    /** A Part of this Model, shown by its Thumbnail. */
+    coverFileId: integer('cover_file_id').references((): AnySQLiteColumn => files.id, { onDelete: 'set null' }),
+    /** An image in this Model's folder, relative to the folder. */
+    coverImage: text('cover_image'),
   },
+  // At most one cover column is set: enforced by triggers in 0003_prints.sql
+  // (SQLite can't add a CHECK without rebuilding the table, and rebuilding
+  // `items` would cascade-delete its tags and photos).
   (t) => [check('items_one_target', sql`(${t.modelId} IS NULL) <> (${t.fileId} IS NULL)`)],
 );
 
@@ -87,5 +97,9 @@ export const photos = sqliteTable('photos', {
     .references(() => items.id, { onDelete: 'cascade' }),
   /** File name inside `<dataDir>/photos/`. */
   storedName: text('stored_name').notNull(),
+  /** A smaller copy rendered by the browser, for cards and the gallery; null if it couldn't make one. */
+  previewName: text('preview_name'),
+  /** The name the file had when it was uploaded. */
+  originalName: text('original_name'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 });

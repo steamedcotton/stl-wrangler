@@ -7,6 +7,7 @@ import type { Db } from './db/client.js';
 import { DomainError } from './library/errors.js';
 import { LibraryEvents } from './library/events.js';
 import { Uploads } from './library/uploads.js';
+import { clearOrphanPhotos } from './library/photos.js';
 import { browseRoutes } from './routes/browse.js';
 import { eventRoutes } from './routes/events.js';
 import { filesRoutes } from './routes/files.js';
@@ -14,6 +15,7 @@ import { organizeRoutes } from './routes/organize.js';
 import { tagRoutes } from './routes/tags.js';
 import { thumbnailRoutes } from './routes/thumbnails.js';
 import { uploadRoutes } from './routes/uploads.js';
+import { printRoutes } from './routes/prints.js';
 
 export interface AppOptions {
   db: Db;
@@ -47,6 +49,8 @@ export async function buildApp(opts: AppOptions) {
   const uploads = new Uploads(ctx);
   await uploads.clearStaging();
   await app.register(uploadRoutes, { ...ctx, events, uploads });
+  await clearOrphanPhotos(ctx.db, ctx.dataDir);
+  await app.register(printRoutes, { ...ctx, events });
   await app.register(eventRoutes, { events });
 
   if (existsSync(webDist)) {

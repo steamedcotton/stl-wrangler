@@ -19,3 +19,13 @@ describe('prepareUpload', () => {
     expect([r.files.map((p) => p.path), r.folderName]).toEqual([['dragon/body.stl', 'orc.stl'], null]);
   });
 });
+
+describe('isPhoto', () => {
+  it('goes by the type, or the extension when there is none', async () => {
+    const { isPhoto } = await import('./picked');
+    expect(isPhoto({ name: 'a.jpg', type: 'image/jpeg' })).toBe(true);
+    expect(isPhoto({ name: 'IMG_1.HEIC', type: '' })).toBe(true);
+    expect(isPhoto({ name: 'orc.stl', type: '' })).toBe(false);
+    expect(isPhoto({ name: 'notes.txt', type: 'text/plain' })).toBe(false);
+  });
+});

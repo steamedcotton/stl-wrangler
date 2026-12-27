@@ -1,5 +1,7 @@
 import type {
   CommitUploadRequest,
+  CoverChoice,
+  PrintPhoto,
   CommitUploadResult,
   CreateFolderResult,
   FolderListing,
@@ -28,6 +30,14 @@ async function postJson<T>(url: string, body: unknown): Promise<T> {
     body: JSON.stringify(body),
   });
   const data = (await res.json().catch(() => null)) as (T & { error?: string; message?: string }) | null;
+  if (!res.ok) throw new Error(data?.error ?? data?.message ?? `${url}: ${res.status} ${res.statusText}`);
+  return data as T;
+}
+
+/** Sends a request; a rejected one throws with the server's explanation. */
+async function send<T = undefined>(url: string, init: RequestInit): Promise<T> {
+  const res = await fetch(url, init);
+  const data = (await res.json().catch(() => undefined)) as (T & { error?: string; message?: string }) | undefined;
   if (!res.ok) throw new Error(data?.error ?? data?.message ?? `${url}: ${res.status} ${res.statusText}`);
   return data as T;
 }
@@ -78,6 +88,19 @@ export const api = {
   commitUpload: (id: string, body: CommitUploadRequest) =>
     postJson<CommitUploadResult>(`/api/uploads/${id}/commit`, body),
   discardUpload: (id: string) => fetch(`/api/uploads/${id}`, { method: 'DELETE' }).then(() => undefined),
+  uploadPhoto: (itemId: number, photo: File, preview: Blob | null) => {
+    const form = new FormData();
+    if (preview) form.append('preview', preview, 'preview');
+    form.append('photo', photo, photo.name);
+    return send<PrintPhoto>(`/api/items/${itemId}/photos`, { method: 'POST', body: form });
+  },
+  deletePhoto: (id: number) => send(`/api/photos/${id}`, { method: 'DELETE' }),
+  setCover: (itemId: number, cover: CoverChoice | null) =>
+    send(`/api/items/${itemId}/cover`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ cover }),
+    }),
   tags: () => getJson<TagCount[]>('/api/tags'),
   tagItems: (items: number[], add: string[], remove: string[]) =>
     postJson<TagItemsResult>('/api/items/tags', { items, add, remove }),
