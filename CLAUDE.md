@@ -13,6 +13,7 @@ npm run build                           # web → packages/web/dist, server → 
 npm start -- /path/to/stls              # built server on :4321, also serves the built frontend
 npm run typecheck                       # tsc on every package (tsconfigs are noEmit)
 npm run lint
+npm run format                          # Prettier on source and config files; format:check to only check
 npm test                                # all Vitest projects (server, web)
 npx vitest run packages/server/src/library/sync.test.ts   # one file
 npx vitest run -t "re-links metadata"                     # tests by name
@@ -21,6 +22,8 @@ npm run db:generate                     # after editing packages/server/src/db/s
 ```
 
 The library directory comes from the first CLI argument or `STL_LIBRARY`. `HOST` (default `127.0.0.1`) and `PORT` (default `4321`) are optional.
+
+Formatting is Prettier with the repo's `.prettierrc` (single quotes, 120 columns), pinned as a dev dependency. Use `npm run format` (or `npx prettier`, which picks up the pinned version and config), not ad-hoc options. If a commit only reformats, add its hash to `.git-blame-ignore-revs`.
 
 **TypeScript is pinned to 6.0.x** because typescript-eslint does not yet support TypeScript 7. Don't upgrade it until typescript-eslint's peer range allows it.
 
