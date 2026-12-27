@@ -9,6 +9,8 @@ describe('routes', () => {
     { view: 'model', id: 3, partId: null },
     { view: 'model', id: 3, partId: 17 },
     { view: 'stl', id: 9 },
+    { view: 'items', query: '' },
+    { view: 'items', query: 'dragon #miniature 50% a+b?&=' },
   ])('round-trips %j', (route) => {
     expect(parseRoute(routeHref(route))).toEqual(route);
   });

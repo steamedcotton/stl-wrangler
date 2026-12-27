@@ -16,7 +16,8 @@ export function Cover({ url, alt }: { url: string | null; alt: string }) {
   );
 }
 
-export function ItemCard({ item }: { item: ItemSummary }) {
+/** `matchedParts`: Parts whose names matched a search, shown under the name. */
+export function ItemCard({ item, matchedParts = [] }: { item: ItemSummary; matchedParts?: string[] }) {
   const meta =
     item.kind === 'model'
       ? `${item.partCount} ${item.partCount === 1 ? 'part' : 'parts'} · ${formatBytes(item.size)}`
@@ -30,6 +31,12 @@ export function ItemCard({ item }: { item: ItemSummary }) {
           {item.name}
         </div>
         <div className="card-meta">{meta}</div>
+        {matchedParts.length > 0 && (
+          <div className="card-hint" title={matchedParts.join('\n')}>
+            matched: {matchedParts[0]}
+            {matchedParts.length > 1 && ` +${matchedParts.length - 1}`}
+          </div>
+        )}
         {item.tags.length > 0 && (
           <ul className="tags">
             {item.tags.map((t) => (

@@ -103,3 +103,17 @@ export interface ThumbnailJob {
 
 /** Pushed to the browser over `GET /api/events` (server-sent events). */
 export type LibraryEvent = { type: 'changed' } | { type: 'thumbnail'; hash: string };
+
+/** An Item found by a search, with the Parts whose names matched. */
+export interface SearchResult extends ItemSummary {
+  /** Paths inside the Model of Parts that matched a word, e.g. `arms/left.stl`. Empty for STLs. */
+  matchedParts: string[];
+}
+
+/** `GET /api/items?q=`: every Item when `q` is empty, else the Items that match. */
+export interface SearchResponse {
+  query: string;
+  /** Matches in all, of which `items` is one page. */
+  total: number;
+  items: SearchResult[];
+}

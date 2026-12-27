@@ -1,10 +1,11 @@
-import type { FolderListing, ModelDetail, StlDetail } from '@stl-wrangler/shared';
+import type { FolderListing, ModelDetail, SearchResponse, StlDetail } from '@stl-wrangler/shared';
 import type { FastifyInstance } from 'fastify';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { isDataPath, isImage, listFolder, modelDetail, stlDetail, type LibraryContext } from '../library/browse.js';
 import { toAbsolute } from '../library/paths.js';
+import { searchItems } from '../library/search.js';
 
 const IMAGE_TYPES: Record<string, string> = {
   '.jpg': 'image/jpeg',
@@ -29,6 +30,16 @@ export async function browseRoutes(app: FastifyInstance, ctx: LibraryContext) {
     const detail = stlDetail(ctx, Number(req.params.id));
     return detail ?? reply.code(404).send({ error: 'Not found' });
   });
+
+  /** All Items when `q` is empty, else search results. One page at a time. */
+  app.get<{ Querystring: { q?: string; offset?: string; limit?: string } }>(
+    '/api/items',
+    async (req): Promise<SearchResponse> => {
+      const offset = Math.max(0, Number(req.query.offset) || 0);
+      const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 60));
+      return searchItems(ctx, req.query.q ?? '', { offset, limit });
+    },
+  );
 
   /** Image files inside the library, such as the renders that come with a downloaded Model. */
   app.get<{ Querystring: { path?: string } }>('/api/images', async (req, reply) => {

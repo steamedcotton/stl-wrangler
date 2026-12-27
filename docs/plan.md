@@ -44,7 +44,7 @@ Vocabulary is defined in [GLOSSARY.md](../GLOSSARY.md). Key decisions are in [do
 - Push live updates from the watcher to the browser with server-sent events.
 - UI: folder view with an Item grid, breadcrumbs, a Model page, and the existing 3D viewer.
 
-### 2. Find
+### 2. Find ✅
 - FTS5 index over STL and Model names, kept up to date by sync.
 - Search box, the All Items view, and "matched: Part" hints.
 

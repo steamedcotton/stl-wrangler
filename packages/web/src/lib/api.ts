@@ -1,4 +1,4 @@
-import type { FolderListing, ModelDetail, StlDetail, ThumbnailJob } from '@stl-wrangler/shared';
+import type { FolderListing, ModelDetail, SearchResponse, StlDetail, ThumbnailJob } from '@stl-wrangler/shared';
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
@@ -9,6 +9,8 @@ async function getJson<T>(url: string): Promise<T> {
 export const api = {
   listFolder: (path: string) => getJson<FolderListing>(`/api/folders?path=${encodeURIComponent(path)}`),
   model: (id: number) => getJson<ModelDetail>(`/api/models/${id}`),
+  items: (query: string, limit: number) =>
+    getJson<SearchResponse>(`/api/items?q=${encodeURIComponent(query)}&limit=${limit}`),
   stl: (id: number) => getJson<StlDetail>(`/api/stls/${id}`),
   fileContentUrl: (id: number) => `/api/files/${id}/content`,
   missingThumbnails: (prefer: string) =>

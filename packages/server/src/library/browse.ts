@@ -106,7 +106,7 @@ function largest(parts: FileRow[]): FileRow | undefined {
   return [...parts].sort((a, b) => b.size - a.size || a.path.localeCompare(b.path))[0];
 }
 
-async function modelSummaries(ctx: LibraryContext, rows: ModelRow[]): Promise<ItemSummary[]> {
+export async function modelSummaries(ctx: LibraryContext, rows: ModelRow[]): Promise<ItemSummary[]> {
   if (rows.length === 0) return [];
   const itemRows = ctx.db.select().from(items).where(inArray(items.modelId, rows.map((m) => m.id))).all();
   const itemByModel = new Map(itemRows.map((i) => [i.modelId!, i.id]));
@@ -134,7 +134,7 @@ async function modelSummaries(ctx: LibraryContext, rows: ModelRow[]): Promise<It
   );
 }
 
-function stlSummaries(ctx: LibraryContext, rows: FileRow[]): ItemSummary[] {
+export function stlSummaries(ctx: LibraryContext, rows: FileRow[]): ItemSummary[] {
   if (rows.length === 0) return [];
   const itemRows = ctx.db.select().from(items).where(inArray(items.fileId, rows.map((f) => f.id))).all();
   const itemByFile = new Map(itemRows.map((i) => [i.fileId!, i.id]));

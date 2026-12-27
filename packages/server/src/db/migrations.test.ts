@@ -29,7 +29,7 @@ async function firstMigrations(n: number): Promise<string> {
   return dir;
 }
 
-it('0001 moves existing tags and photos from files to Items', async () => {
+it('0001 and 0002 carry existing data over: tags and photos to Items, names into the index', async () => {
   const sqlite = new Database(':memory:');
   sqlite.pragma('foreign_keys = ON');
   const db = drizzle(sqlite);
@@ -55,6 +55,8 @@ it('0001 moves existing tags and photos from files to Items', async () => {
     .all();
   expect(photographed).toEqual([{ path: 'orc.stl', stored_name: 'painted.jpg' }]);
   expect(sqlite.prepare('SELECT count(*) AS n FROM items').get()).toEqual({ n: 2 });
+  // 0002 indexes the names of files that were already there.
+  expect(sqlite.prepare('SELECT name FROM name_index ORDER BY name').all()).toEqual([{ name: 'elf.stl' }, { name: 'orc.stl' }]);
   // files.model_id keeps ON DELETE SET NULL.
   const fk = sqlite.prepare("SELECT on_delete FROM pragma_foreign_key_list('files')").get();
   expect(fk).toEqual({ on_delete: 'SET NULL' });

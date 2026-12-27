@@ -7,11 +7,11 @@ interface State<T> {
 }
 
 /**
- * Fetches `load()` whenever `key` or `version` changes. While refetching the
- * same key (a live update), the previous data stays on screen; data for a
- * different key is never shown.
+ * Fetches `load()` whenever `key` or `refresh` changes. While refetching the
+ * same key (a live update, a bigger page), the previous data stays on screen;
+ * data for a different key is never shown.
  */
-export function useFetch<T>(key: string, version: number, load: () => Promise<T>): { data?: T; error?: string } {
+export function useFetch<T>(key: string, refresh: unknown, load: () => Promise<T>): { data?: T; error?: string } {
   const [state, setState] = useState<State<T>>({ key });
 
   useEffect(() => {
@@ -25,7 +25,7 @@ export function useFetch<T>(key: string, version: number, load: () => Promise<T>
     };
     // `load` is recreated every render; `key` identifies what it loads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, version]);
+  }, [key, refresh]);
 
   return state.key === key ? { data: state.data, error: state.error } : {};
 }
