@@ -11,8 +11,12 @@ import { toAbsolute } from './paths.js';
 // every file on startup and for every watcher event after that. The disk
 // always wins: these functions never change files, only records.
 
-/** A file exists at `relPath`: create, update, or re-link its record. */
-export async function fileSeen(db: Db, libraryRoot: string, relPath: string): Promise<void> {
+/**
+ * A file exists at `relPath`: create, update, or re-link its record. Pass
+ * `knownHash` when the caller has just hashed the contents (e.g. an upload)
+ * to skip reading the file again.
+ */
+export async function fileSeen(db: Db, libraryRoot: string, relPath: string, knownHash?: string): Promise<void> {
   const abs = toAbsolute(libraryRoot, relPath);
   const st = await stat(abs);
   const existing = db.select().from(files).where(eq(files.path, relPath)).get();
@@ -27,7 +31,7 @@ export async function fileSeen(db: Db, libraryRoot: string, relPath: string): Pr
     return;
   }
 
-  const hash = await hashFile(abs);
+  const hash = knownHash ?? (await hashFile(abs));
   const fields = { hash, size: st.size, mtimeMs: Math.trunc(st.mtimeMs), missingSince: null };
 
   db.transaction((tx) => {

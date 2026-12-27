@@ -157,6 +157,25 @@ button.link { border: 0; background: none; padding: 0; color: var(--accent); }
 .hint { margin: 6px 0 0; font-size: 0.8rem; color: var(--muted); }
 .error.small { margin: 6px 0 0; font-size: 0.8rem; }
 
+.drop-overlay {
+  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 18%, transparent); border: 3px dashed var(--accent);
+}
+.drop-overlay p { padding: 14px 22px; border-radius: 10px; background: var(--surface); font-weight: 600; box-shadow: 0 8px 30px #0003; }
+.upload-progress { width: 100%; }
+.upload-model { display: grid; gap: 8px; margin-bottom: 12px; }
+.upload-model input:not([type]) { padding: 7px 10px; font: inherit; color: CanvasText; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
+.upload-warning { margin: 0 0 10px; font-size: 0.9rem; color: #b86e00; }
+.upload-list { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+.upload-list li { padding: 6px 10px; }
+.upload-list li + li { border-top: 1px solid var(--border); }
+.upload-list label { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
+.upload-list small { color: var(--muted); }
+.upload-list .rejected { opacity: 0.6; }
+.upload-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.upload-note { margin: 2px 0 0 26px; font-size: 0.8rem; color: var(--muted); }
+.upload-note.warn { color: #b86e00; }
+
 @media (max-width: 800px) {
   .detail { grid-template-columns: 1fr; }
   .viewer { height: 55vh; }

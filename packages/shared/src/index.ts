@@ -176,3 +176,46 @@ export interface TagItemsRequest {
 export interface TagItemsResult {
   items: { id: number; tags: string[] }[];
 }
+
+// Uploads happen in two steps. POST /api/uploads?folder= (multipart: a
+// `paths` field with a JSON array of relative paths, then one file part per
+// path) stages the files and reports Duplicates and name clashes. Then
+// POST /api/uploads/:id/commit adds them, or DELETE /api/uploads/:id
+// discards them. Staged uploads expire after an hour.
+
+export interface StagedFile {
+  index: number;
+  /** Path as given, relative to the destination folder (e.g. `arms/left.stl`). */
+  path: string;
+  size: number;
+  /** Why it can't be added (not an STL, unusable name). Rejected files are never added. */
+  rejected: string | null;
+  /** Present files in the library with the same contents. */
+  duplicates: string[];
+  /** Earlier files in this upload with the same contents (paths as given). */
+  duplicatesInUpload: string[];
+  /** If the name is taken in the destination folder: what it will be saved as instead. */
+  renamedTo: string | null;
+}
+
+export interface StagedUpload {
+  id: string;
+  /** Destination folder ('' is the library root). */
+  folder: string;
+  files: StagedFile[];
+}
+
+export interface CommitUploadRequest {
+  /** Indexes of staged files to leave out. */
+  skip?: number[];
+  /** Create a folder with this name in the destination, put the files in it, and mark it as a Model. */
+  newModel?: string;
+}
+
+export interface CommitUploadResult {
+  /** Where the files went (the new Model's folder, if one was made). */
+  folder: string;
+  /** Library paths of the added files. */
+  paths: string[];
+  modelId: number | null;
+}

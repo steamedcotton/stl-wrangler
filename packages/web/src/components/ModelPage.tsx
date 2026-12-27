@@ -8,6 +8,7 @@ import { useFetch } from '../lib/useFetch';
 import { useThumbnailFocus } from '../thumbnails/focus';
 import { Breadcrumbs } from './Breadcrumbs';
 import { StlViewer } from './StlViewer';
+import { useUploader } from './Uploader';
 import { useActions } from './useActions';
 
 /** The Part shown in the viewer when none is picked: the largest. */
@@ -18,6 +19,8 @@ function defaultPart(parts: Part[]): Part | undefined {
 export function ModelPage({ id, partId, version }: { id: number; partId: number | null; version: number }) {
   const { data, error } = useFetch(`model:${id}`, version, () => api.model(id));
   const actions = useActions();
+  // Files added here become Parts of this Model.
+  const uploader = useUploader(data?.item.path ?? '', { allowNewModel: false, enabled: data !== undefined });
   useThumbnailFocus(data?.item.path);
 
   if (error) return <p className="error page">{error}</p>;
@@ -27,6 +30,7 @@ export function ModelPage({ id, partId, version }: { id: number; partId: number 
 
   return (
     <section className="page">
+      {uploader.ui}
       <Breadcrumbs folder={parentOf(item.path)} current={item.name} />
       <header className="detail-header">
         <h2>{item.name}</h2>
@@ -44,6 +48,7 @@ export function ModelPage({ id, partId, version }: { id: number; partId: number 
           <button type="button" onClick={() => void actions.moveTo([item.path])}>
             Move to…
           </button>
+          {uploader.buttons}
           <button
             type="button"
             onClick={() =>

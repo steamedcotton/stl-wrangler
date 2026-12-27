@@ -8,6 +8,7 @@ import { useThumbnailFocus } from '../thumbnails/focus';
 import { Breadcrumbs } from './Breadcrumbs';
 import { FolderCard, ItemCard } from './ItemCard';
 import { Selectable } from './Selectable';
+import { useUploader } from './Uploader';
 import { useActions } from './useActions';
 
 interface Entry {
@@ -22,6 +23,7 @@ interface Entry {
 export function FolderView({ path, version }: { path: string; version: number }) {
   const { data, error } = useFetch(`folder:${path}`, version, () => api.listFolder(path));
   const actions = useActions();
+  const uploader = useUploader(path, { allowNewModel: true });
   useThumbnailFocus(path);
 
   // A Model's folder (or one inside it) is shown on the Model's page.
@@ -57,11 +59,13 @@ export function FolderView({ path, version }: { path: string; version: number })
 
   return (
     <section className="page">
+      {uploader.ui}
       <Breadcrumbs folder={path} />
       <div className="toolbar">
         <button type="button" onClick={() => void actions.newFolder(path)}>
           New folder
         </button>
+        {uploader.buttons}
         {path !== '' && (
           <button type="button" onClick={() => void actions.markModels([path])}>
             Mark this folder as a Model

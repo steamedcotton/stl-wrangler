@@ -57,8 +57,9 @@ Vocabulary is defined in [GLOSSARY.md](../GLOSSARY.md). Key decisions are in [do
 - Add and remove tags on one Item or many. Autocomplete from existing tags.
 - `#tag` filters in search.
 
-### 5. Ingest
+### 5. Ingest ✅
 - Upload by drag and drop into the current folder, plus "Upload as new Model". Duplicate warnings.
+- Done as stage, then commit: files go to `.stl-wrangler/staging/` (hashed while streaming), the user reviews Duplicates and renames (`orc (2).stl`, never overwrite), then they are renamed into place. A dropped folder keeps its subfolders and offers its name for the new Model. Staged uploads expire after an hour and are cleared on start.
 
 ### 6. Prints
 - Upload Print Photos into `.stl-wrangler/photos/`. Model page gallery. Set as cover.
