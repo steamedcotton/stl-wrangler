@@ -1,9 +1,9 @@
 import fastifyMultipart from '@fastify/multipart';
-import type { PrintPhoto, SetCoverRequest } from '@stl-wrangler/shared';
+import type { PrintPhoto, SetCoverRequest, SetFolderCoverRequest } from '@stl-wrangler/shared';
 import type { FastifyInstance } from 'fastify';
 import { createReadStream } from 'node:fs';
 import type { LibraryContext } from '../library/browse.js';
-import { setCover } from '../library/covers.js';
+import { setCover, setFolderCover } from '../library/covers.js';
 import type { LibraryEvents } from '../library/events.js';
 import { deletePhoto, PhotoUpload, photoFile } from '../library/photos.js';
 
@@ -103,6 +103,25 @@ export async function printRoutes(app: FastifyInstance, opts: LibraryContext & {
     },
     async (req, reply) => {
       await setCover(ctx, req.params.id, req.body.cover);
+      events.emit({ type: 'changed' });
+      return reply.code(204).send();
+    },
+  );
+
+  app.put<{ Body: SetFolderCoverRequest }>(
+    '/api/folders/cover',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['path', 'image'],
+          additionalProperties: false,
+          properties: { path: { type: 'string' }, image: { type: ['string', 'null'] } },
+        },
+      },
+    },
+    async (req, reply) => {
+      await setFolderCover(ctx, req.body.path, req.body.image);
       events.emit({ type: 'changed' });
       return reply.code(204).send();
     },

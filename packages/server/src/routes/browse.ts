@@ -27,7 +27,7 @@ export async function browseRoutes(app: FastifyInstance, ctx: LibraryContext) {
   });
 
   app.get<{ Params: { id: string } }>('/api/stls/:id', async (req, reply): Promise<StlDetail> => {
-    const detail = stlDetail(ctx, Number(req.params.id));
+    const detail = await stlDetail(ctx, Number(req.params.id));
     return detail ?? reply.code(404).send({ error: 'Not found' });
   });
 

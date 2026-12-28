@@ -17,3 +17,14 @@ function normalize([x, y, z]: [number, number, number]): [number, number, number
 export function fitDistance(radius: number, fovDegrees = FOV, margin = 1.1): number {
   return (radius * margin) / Math.sin((fovDegrees * Math.PI) / 360);
 }
+
+/**
+ * Vertical field of view for a square snapshot of a view `aspect` wide
+ * (width / height), so that nothing visible in the view is cut off: a wide
+ * view keeps its full width and gains space above and below.
+ */
+export function squareSnapshotFov(fovDegrees: number, aspect: number): number {
+  if (aspect <= 1) return fovDegrees;
+  const half = (fovDegrees * Math.PI) / 360;
+  return (Math.atan(Math.tan(half) * aspect) * 360) / Math.PI;
+}

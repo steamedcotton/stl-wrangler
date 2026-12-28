@@ -1,7 +1,7 @@
 import type { ThumbnailJob } from '@stl-wrangler/shared';
 import { and, isNotNull, isNull, min } from 'drizzle-orm';
-import { existsSync } from 'node:fs';
-import { mkdir, rename, writeFile } from 'node:fs/promises';
+import { existsSync, statSync } from 'node:fs';
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Conn } from '../db/client.js';
 import { files } from '../db/schema.js';
@@ -17,8 +17,15 @@ export function thumbnailPath(dataDir: string, hash: string): string {
   return path.join(dataDir, 'thumbnails', `${hash}.png`);
 }
 
+/**
+ * The Thumbnail's URL, or null if there is none. It carries the file's
+ * modification time, so a Thumbnail replaced by a snapshot gets a new URL and
+ * browsers can still cache each version forever.
+ */
 export function thumbnailUrl(dataDir: string, hash: string | null): string | null {
-  return hash !== null && existsSync(thumbnailPath(dataDir, hash)) ? `/api/thumbnails/${hash}` : null;
+  if (hash === null) return null;
+  const st = statSync(thumbnailPath(dataDir, hash), { throwIfNoEntry: false });
+  return st ? `/api/thumbnails/${hash}?v=${Math.trunc(st.mtimeMs)}` : null;
 }
 
 /**
@@ -44,6 +51,11 @@ export function isPng(data: Buffer): boolean {
 }
 
 /** Writes a Thumbnail atomically, so a half-written PNG is never served. */
+/** Deletes a Thumbnail, so the browser renders the default view again. */
+export async function deleteThumbnail(dataDir: string, hash: string): Promise<void> {
+  await rm(thumbnailPath(dataDir, hash), { force: true });
+}
+
 export async function saveThumbnail(dataDir: string, hash: string, png: Buffer): Promise<void> {
   const dest = thumbnailPath(dataDir, hash);
   await mkdir(path.dirname(dest), { recursive: true });

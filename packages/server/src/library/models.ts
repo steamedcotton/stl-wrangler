@@ -2,7 +2,7 @@ import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { statSync } from 'node:fs';
 import path from 'node:path';
 import type { Conn, Db } from '../db/client.js';
-import { files, items, itemTags, models, photos } from '../db/schema.js';
+import { files, folderCovers, items, itemTags, models, photos } from '../db/schema.js';
 import { DomainError } from './errors.js';
 import { isInside, toAbsolute } from './paths.js';
 
@@ -135,8 +135,17 @@ export function markModel(conn: Conn, libraryRoot: string, folder: string): Mode
     if (stls.length === 0) throw new DomainError(`${folder} has no STLs`);
 
     const model = tx.insert(models).values({ path: folder }).returning().get();
-    tx.insert(items).values({ modelId: model.id }).run();
+    const { id: itemId } = tx.insert(items).values({ modelId: model.id }).returning({ id: items.id }).get();
     for (const f of stls) reconcileMembership(tx, f);
+    // The folder's chosen Cover becomes the Model's, winning over a photo Cover an STL brought along.
+    const chosen = tx.select().from(folderCovers).where(eq(folderCovers.path, folder)).get();
+    if (chosen) {
+      tx.update(items)
+        .set({ coverPhotoId: null, coverFileId: null, coverImage: chosen.image })
+        .where(eq(items.id, itemId))
+        .run();
+      tx.delete(folderCovers).where(eq(folderCovers.path, folder)).run();
+    }
     return model;
   });
 }
@@ -167,8 +176,15 @@ export function unmarkModel(conn: Conn, modelId: number): void {
     }
     tx.update(photos).set({ itemId: largestItem }).where(eq(photos.itemId, modelItem)).run();
     // A photo Cover follows the photos. A Part or folder image can't be an STL's Cover.
-    const { coverPhotoId } = tx.select().from(items).where(eq(items.id, modelItem)).get()!;
+    const { coverPhotoId, coverImage } = tx.select().from(items).where(eq(items.id, modelItem)).get()!;
     if (coverPhotoId !== null) tx.update(items).set({ coverPhotoId }).where(eq(items.id, largestItem)).run();
+    // A chosen folder image goes back to the folder's card, if the card can show it (one level down at most).
+    if (coverImage !== null && coverImage.split('/').length <= 2) {
+      tx.insert(folderCovers)
+        .values({ path: model.path, image: coverImage })
+        .onConflictDoUpdate({ target: folderCovers.path, set: { image: coverImage } })
+        .run();
+    }
     // Cascades to the Model's Item and its tags.
     tx.delete(models).where(eq(models.id, modelId)).run();
   });

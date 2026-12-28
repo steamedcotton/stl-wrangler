@@ -186,7 +186,7 @@ export async function searchItems(
   const fileRows = fileIds.length > 0 ? ctx.db.select().from(files).where(inArray(files.id, fileIds)).all() : [];
   const summaries = new Map<Key, ItemSummary>();
   for (const s of await modelSummaries(ctx, modelRows)) summaries.set(`model:${s.modelId}`, s);
-  for (const s of stlSummaries(ctx, fileRows)) summaries.set(`stl:${s.fileId}`, s);
+  for (const s of await stlSummaries(ctx, fileRows)) summaries.set(`stl:${s.fileId}`, s);
 
   const items: SearchResult[] = page.flatMap((c) => {
     const summary = summaries.get(`${c.kind}:${c.id}`);

@@ -11,6 +11,7 @@ import { StlViewer } from './StlViewer';
 import { useState } from 'react';
 import { coverCandidates } from '../lib/covers';
 import { CoverPicker } from './CoverPicker';
+import { FolderImages } from './FolderImages';
 import { Prints } from './Prints';
 import { useUploader } from './Uploader';
 import { usePhotoAdder } from './usePhotoAdder';
@@ -87,7 +88,23 @@ export function ModelPage({ id, partId, version }: { id: number; partId: number 
       </header>
       <div className="detail">
         <div className="viewer">
-          {selected ? <StlViewer key={selected.id} url={api.fileContentUrl(selected.id)} /> : <p>No STLs on disk.</p>}
+          {selected ? (
+            <StlViewer
+              key={selected.id}
+              url={api.fileContentUrl(selected.id)}
+              thumbnail={
+                selected.hash === null
+                  ? undefined
+                  : {
+                      exists: selected.thumbnailUrl !== null,
+                      save: (png) => api.uploadThumbnail(selected.hash!, png),
+                      reset: () => api.deleteThumbnail(selected.hash!),
+                    }
+              }
+            />
+          ) : (
+            <p>No STLs on disk.</p>
+          )}
         </div>
         <aside className="side">
           <h3>Parts</h3>
@@ -99,7 +116,7 @@ export function ModelPage({ id, partId, version }: { id: number; partId: number 
                   className={p.id === selected?.id ? 'active' : undefined}
                 >
                   <span className="part-thumb">
-                    {p.hasThumbnail && p.hash && <img src={`/api/thumbnails/${p.hash}`} alt="" loading="lazy" />}
+                    {p.thumbnailUrl && <img src={p.thumbnailUrl} alt="" loading="lazy" />}
                   </span>
                   <span className="part-name" title={p.partPath}>
                     {p.partPath}
@@ -125,13 +142,11 @@ export function ModelPage({ id, partId, version }: { id: number; partId: number 
           {images.length > 0 && (
             <>
               <h3>Images</h3>
-              <div className="images">
-                {images.map((img) => (
-                  <a key={img.path} href={img.url} target="_blank" rel="noreferrer" title={img.name}>
-                    <img src={img.url} alt={img.name} loading="lazy" />
-                  </a>
-                ))}
-              </div>
+              <FolderImages
+                images={images}
+                cover={cover?.kind === 'image' ? cover.path : null}
+                setCover={(img) => api.setCover(item.id, { kind: 'image', path: img.path })}
+              />
             </>
           )}
         </aside>
@@ -139,8 +154,8 @@ export function ModelPage({ id, partId, version }: { id: number; partId: number 
       <Prints itemId={item.id} photos={photos} cover={cover} adder={photoAdder} />
       {choosingCover && (
         <CoverPicker
-          itemId={item.id}
           current={cover}
+          save={(choice) => api.setCover(item.id, choice)}
           candidates={coverCandidates(photos, images, parts)}
           defaultHint="The first image in the folder, else the largest Part"
           onClose={() => setChoosingCover(false)}

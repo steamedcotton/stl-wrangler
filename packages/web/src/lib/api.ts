@@ -11,6 +11,7 @@ import type {
   ModelDetail,
   OperationResult,
   SearchResponse,
+  SetFolderCoverRequest,
   StagedUpload,
   StlDetail,
   TagCount,
@@ -104,6 +105,12 @@ export const api = {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ cover }),
     }),
+  setFolderCover: (path: string, image: string | null) =>
+    send('/api/folders/cover', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ path, image } satisfies SetFolderCoverRequest),
+    }),
   trash: (paths: string[], preview: boolean) => postJson<OperationResult>('/api/trash', { paths, preview }),
   trashList: () => getJson<TrashEntry[]>('/api/trash'),
   restore: (id: number) => postJson<RestoreResult>(`/api/trash/${id}/restore`, {}),
@@ -112,6 +119,7 @@ export const api = {
   tags: () => getJson<TagCount[]>('/api/tags'),
   tagItems: (items: number[], add: string[], remove: string[]) =>
     postJson<TagItemsResult>('/api/items/tags', { items, add, remove }),
+  deleteThumbnail: (hash: string) => send(`/api/thumbnails/${hash}`, { method: 'DELETE' }),
   async uploadThumbnail(hash: string, png: Blob): Promise<void> {
     const res = await fetch(`/api/thumbnails/${hash}`, {
       method: 'PUT',

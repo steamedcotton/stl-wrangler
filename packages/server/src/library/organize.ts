@@ -2,7 +2,7 @@ import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import { lstat, mkdir, rename, stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { Conn, Db, Tx } from '../db/client.js';
-import { files, items, itemTags, models, photos, tags } from '../db/schema.js';
+import { files, folderCovers, items, itemTags, models, photos, tags } from '../db/schema.js';
 import { isDataPath, type LibraryContext } from './browse.js';
 import { DomainError } from './errors.js';
 import { containingModel, markModel, presentModels, reconcileMembership, unmarkModel } from './models.js';
@@ -167,16 +167,16 @@ async function checkMoves(ctx: LibraryContext, moves: Move[]): Promise<string[]>
 
 /** Updates the records after `from` was moved to `to` on disk. */
 function applyMove(db: Db, { from, to }: Move): void {
-  const under = (column: typeof files.path | typeof models.path, p: string) =>
-    or(eq(column, p), sql`instr(${column}, ${p + '/'}) = 1`);
-  const moved = (column: typeof files.path | typeof models.path) =>
-    sql`${to} || substr(${column}, length(${from}) + 1)`;
+  type PathColumn = typeof files.path | typeof models.path | typeof folderCovers.path;
+  const under = (column: PathColumn, p: string) => or(eq(column, p), sql`instr(${column}, ${p + '/'}) = 1`);
+  const moved = (column: PathColumn) => sql`${to} || substr(${column}, length(${from}) + 1)`;
 
   db.transaction((tx) => {
     // Nothing was on disk at `to`, so records there are stale. Clear them so
     // the paths are free (unique) for what moved in.
     tx.delete(files).where(under(files.path, to)).run();
     tx.delete(models).where(under(models.path, to)).run();
+    tx.delete(folderCovers).where(under(folderCovers.path, to)).run();
 
     tx.update(files)
       .set({ path: moved(files.path) })
@@ -185,6 +185,11 @@ function applyMove(db: Db, { from, to }: Move): void {
     tx.update(models)
       .set({ path: moved(models.path) })
       .where(and(isNull(models.missingSince), under(models.path, from)))
+      .run();
+    // A folder's chosen Cover follows it. Its image is stored relative to the folder.
+    tx.update(folderCovers)
+      .set({ path: moved(folderCovers.path) })
+      .where(under(folderCovers.path, from))
       .run();
 
     // Moving across a Model's boundary changes which Items exist.

@@ -131,6 +131,18 @@ a {
 .folder-icon {
   color: var(--muted);
 }
+.folder-cover {
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
+  object-fit: cover;
+  display: block;
+  background: var(--cover);
+}
+.modal footer a.button {
+  text-decoration: none;
+  color: inherit;
+}
 .folder-name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -228,11 +240,33 @@ a {
   gap: 16px;
 }
 .viewer {
+  position: relative;
   height: 70vh;
   border: 1px solid var(--border);
   border-radius: 10px;
   overflow: hidden;
   background: var(--surface);
+}
+.viewer-tools {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.viewer-tools button {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.viewer-tools button:hover {
+  border-color: var(--accent);
+}
+.viewer-saved {
+  font-size: 0.85rem;
+  color: var(--muted);
 }
 .viewer > p {
   margin-top: 30vh;
@@ -293,11 +327,43 @@ a {
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
 }
-.images img {
+.images img,
+.folder-images img {
   width: 100%;
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: 6px;
+  display: block;
+}
+.image-tile {
+  position: relative;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: none;
+  cursor: zoom-in;
+}
+.image-tile:hover {
+  border-color: var(--accent);
+}
+.image-tile .badge {
+  left: 6px;
+  top: 6px;
+}
+/* Images loose in a plain folder or beside a Standalone STL. */
+.folder-images {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+  margin-bottom: 20px;
+}
+/* Matches the Prints heading. */
+.section-title {
+  margin: 24px 0 10px;
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 button {
@@ -317,6 +383,7 @@ button {
 .toolbar button,
 .action-bar button,
 .modal footer button,
+.modal footer a.button,
 .picker-new button {
   padding: 6px 12px;
   border: 1px solid var(--border);
@@ -325,7 +392,8 @@ button {
 }
 .toolbar button:hover,
 .action-bar button:hover,
-.modal footer button:hover {
+.modal footer button:hover,
+.modal footer a.button:hover {
   border-color: var(--accent);
 }
 button:disabled {

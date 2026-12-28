@@ -1,10 +1,10 @@
 import type { CleanupSummary, TrashEntry } from '@stl-wrangler/shared';
 import { and, desc, eq, inArray, isNotNull, isNull, lt, or, sql, sum } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
-import { lstat, mkdir, rename, rm } from 'node:fs/promises';
+import { lstat, mkdir, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { Conn } from '../db/client.js';
-import { files, models, trash } from '../db/schema.js';
+import { files, folderCovers, models, trash } from '../db/schema.js';
 import { isDataPath, type LibraryContext } from './browse.js';
 import { DomainError } from './errors.js';
 import { presentModels, reconcileMembership } from './models.js';
@@ -128,6 +128,10 @@ async function trashOne(ctx: LibraryContext, t: Target): Promise<void> {
         .returning({ id: trash.id })
         .get();
       const gone = { missingSince: now, trashId: id };
+      // Chosen folder Covers at or inside a trashed folder are forgotten.
+      tx.delete(folderCovers)
+        .where(or(eq(folderCovers.path, t.path), sql`instr(${folderCovers.path}, ${t.path + '/'}) = 1`))
+        .run();
       if (t.kind === 'model') {
         tx.update(models)
           .set({ ...gone, path: newPath, relinkPath: null })
@@ -301,6 +305,12 @@ export async function cleanUp(
   });
   for (const e of entries) await rm(path.join(trashDir(ctx), e.storedName), { recursive: true, force: true });
   await clearOrphanPhotos(ctx.db, ctx.dataDir);
+  // Folders removed outside the app leave their chosen Covers behind.
+  for (const { path: folder } of ctx.db.select({ path: folderCovers.path }).from(folderCovers).all()) {
+    if (!(await stat(toAbsolute(ctx.libraryRoot, folder)).catch(() => null))?.isDirectory()) {
+      ctx.db.delete(folderCovers).where(eq(folderCovers.path, folder)).run();
+    }
+  }
   return summary;
 }
 

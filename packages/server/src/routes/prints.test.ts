@@ -1,4 +1,4 @@
-import type { ItemSummary, ModelDetail, PrintPhoto, StlDetail } from '@stl-wrangler/shared';
+import type { FolderListing, ItemSummary, ModelDetail, PrintPhoto, StlDetail } from '@stl-wrangler/shared';
 import { existsSync, readdirSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -6,6 +6,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { openDb, type Db } from '../db/client.js';
+import { folderCovers } from '../db/schema.js';
 import { markModel, unmarkModel } from '../library/models.js';
 import { fileSeen } from '../library/sync.js';
 import { fileByPath, itemOf, modelByPath, put } from '../library/test-utils.js';
@@ -166,7 +167,7 @@ describe('Covers', () => {
     expect(await coverUrl(m.id)).toBe('/api/images?path=dragon%2Frender.png');
     await mkdir(path.join(dataDir, 'thumbnails'), { recursive: true });
     await writeFile(path.join(dataDir, 'thumbnails', `${wing.hash}.png`), PNG);
-    expect(await coverUrl(m.id)).toBe(`/api/thumbnails/${wing.hash}`);
+    expect(await coverUrl(m.id)).toMatch(new RegExp(`^/api/thumbnails/${wing.hash}\\?v=\\d+$`));
 
     const p = await photo(itemId, JPEG, WEBP);
     await setCover(itemId, { kind: 'photo', photoId: p.id });
@@ -218,8 +219,11 @@ describe('Covers', () => {
       { kind: 'image', path: 'dragon/missing.png' },
     ];
     for (const cover of refused) expect((await setCover(itemId, cover)).statusCode, JSON.stringify(cover)).toBe(400);
-    // A Standalone STL's Cover can only be one of its Print Photos.
-    expect((await setCover(orcItem, { kind: 'image', path: 'elsewhere.png' })).statusCode).toBe(400);
+    // A Standalone STL can't use a Part, or an image outside its own folder.
+    expect((await setCover(orcItem, { kind: 'part', fileId: fileByPath(db, 'dragon/body.stl').id })).statusCode).toBe(
+      400,
+    );
+    expect((await setCover(orcItem, { kind: 'image', path: 'dragon/render.png' })).statusCode).toBe(400);
     expect((await setCover(orcItem, { kind: 'photo', photoId: orcPhoto.id })).statusCode).toBe(204);
     expect((await stl(fileByPath(db, 'orc.stl').id)).item.coverUrl).toBe(orcPhoto.previewUrl);
   });
@@ -246,5 +250,122 @@ describe('Covers', () => {
 
     expect((await model(m.id)).cover).toEqual({ kind: 'photo', photoId: p.id });
     expect(modelByPath(db, 'dragon').id).toBe(m.id);
+  });
+});
+
+const img = (p: string) => `/api/images?path=${encodeURIComponent(p)}`;
+
+describe('Standalone STL Covers from folder images', () => {
+  it('uses an image with the same name by default, else the Thumbnail', async () => {
+    await library({ 'minis/Orc.stl': 'orc', 'minis/orc.JPG': 'jpg', 'minis/elf.stl': 'elf', 'minis/scene.png': 'png' });
+    const orc = await stl(fileByPath(db, 'minis/Orc.stl').id);
+    const elf = await stl(fileByPath(db, 'minis/elf.stl').id);
+    expect(orc.item.coverUrl).toBe(img('minis/orc.JPG'));
+    expect(elf.item.coverUrl).toBeNull(); // no Thumbnail rendered yet
+    expect(orc.cover).toBeNull();
+    expect(orc.images.map((i) => i.path)).toEqual(['minis/orc.JPG', 'minis/scene.png']);
+  });
+
+  it('uses a chosen image in its own folder, and ignores it once the STL moves away', async () => {
+    await library({ 'minis/elf.stl': 'elf', 'minis/scene.png': 'png', 'minis/sub/deep.png': 'png' });
+    const fileId = fileByPath(db, 'minis/elf.stl').id;
+    const itemId = itemOf(db, { fileId })!.id;
+
+    // Only images directly beside it: not in a subfolder.
+    expect((await setCover(itemId, { kind: 'image', path: 'minis/sub/deep.png' })).statusCode).toBe(400);
+    expect((await setCover(itemId, { kind: 'image', path: 'minis/scene.png' })).statusCode).toBe(204);
+    const detail = await stl(fileId);
+    expect([detail.item.coverUrl, detail.cover]).toEqual([
+      img('minis/scene.png'),
+      { kind: 'image', path: 'minis/scene.png' },
+    ]);
+
+    const moved = await app.inject({ method: 'POST', url: '/api/move', payload: { paths: ['minis/elf.stl'], to: '' } });
+    expect(moved.statusCode, moved.body).toBe(200);
+    expect((await stl(fileId)).cover).toBeNull();
+  });
+});
+
+describe('Folder Covers', () => {
+  const folders = async (p = '') =>
+    (await app.inject(`/api/folders?path=${encodeURIComponent(p)}`)).json<FolderListing>();
+  const cardOf = async (p: string) =>
+    (await folders(path.posix.dirname(p) === '.' ? '' : path.posix.dirname(p))).folders.find((f) => f.path === p);
+  const setFolderCover = (p: string, image: string | null) =>
+    app.inject({ method: 'PUT', url: '/api/folders/cover', payload: { path: p, image } });
+
+  beforeEach(() =>
+    library({
+      'terrain/b-ruins.png': 'png',
+      'terrain/a-hill.webp': 'webp',
+      'terrain/walls/wall.stl': 'wall',
+      'terrain/walls/wall.jpg': 'jpg',
+      'terrain/walls/deep/far.png': 'png',
+      'terrain/._hidden.png': 'png',
+    }),
+  );
+
+  it('shows the first image in the folder, or one level down, and lists the folder’s images', async () => {
+    expect((await cardOf('terrain'))!.coverUrl).toBe(img('terrain/a-hill.webp'));
+    const listing = await folders('terrain');
+    expect(listing.images.map((i) => i.path)).toEqual(['terrain/a-hill.webp', 'terrain/b-ruins.png']);
+    expect(listing.coverImages.map((i) => i.path)).toEqual([
+      'terrain/a-hill.webp',
+      'terrain/b-ruins.png',
+      'terrain/walls/wall.jpg',
+    ]);
+    expect((await folders('')).folders.find((f) => f.path === 'terrain')).toBeDefined();
+  });
+
+  it('uses a chosen image, refuses others, and goes back to the default', async () => {
+    expect((await setFolderCover('terrain', 'terrain/walls/wall.jpg')).statusCode).toBe(204);
+    expect((await cardOf('terrain'))!.coverUrl).toBe(img('terrain/walls/wall.jpg'));
+    expect((await folders('terrain')).cover).toBe('terrain/walls/wall.jpg');
+
+    for (const [folder, image] of [
+      ['terrain', 'terrain/walls/deep/far.png'], // two levels down
+      ['terrain', 'terrain/._hidden.png'],
+      ['terrain', 'terrain/walls/wall.stl'],
+      ['terrain', 'terrain/missing.png'],
+      ['terrain', 'elsewhere.png'],
+      ['', 'terrain/a-hill.webp'], // the library root has no card
+      ['nowhere', 'nowhere/x.png'],
+    ]) {
+      expect((await setFolderCover(folder!, image!)).statusCode, `${folder} ${image}`).toBe(400);
+    }
+
+    expect((await setFolderCover('terrain', null)).statusCode).toBe(204);
+    expect((await cardOf('terrain'))!.coverUrl).toBe(img('terrain/a-hill.webp'));
+  });
+
+  it('refuses Models and folders inside them', async () => {
+    markModel(db, root, 'terrain/walls');
+    expect((await setFolderCover('terrain/walls', 'terrain/walls/wall.jpg')).statusCode).toBe(400);
+    expect((await setFolderCover('terrain/walls/deep', 'terrain/walls/deep/far.png')).statusCode).toBe(400);
+  });
+
+  it('follows the folder when it is renamed in the app', async () => {
+    await setFolderCover('terrain', 'terrain/b-ruins.png');
+    const res = await app.inject({ method: 'POST', url: '/api/rename', payload: { path: 'terrain', name: 'scenery' } });
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await cardOf('scenery'))!.coverUrl).toBe(img('scenery/b-ruins.png'));
+  });
+
+  it('passes the choice to the Model on mark, and back on unmark', async () => {
+    await setFolderCover('terrain', 'terrain/b-ruins.png');
+    const m = markModel(db, root, 'terrain');
+    expect((await model(m.id)).cover).toEqual({ kind: 'image', path: 'terrain/b-ruins.png' });
+    unmarkModel(db, m.id);
+    expect((await cardOf('terrain'))!.coverUrl).toBe(img('terrain/b-ruins.png'));
+  });
+
+  it('forgets choices inside a Model sent to the Trash', async () => {
+    // Chosen before `terrain` became a Model; kept while it is one, for an unmark.
+    await setFolderCover('terrain/walls', 'terrain/walls/wall.jpg');
+    const m = markModel(db, root, 'terrain');
+    expect(db.select().from(folderCovers).all()).toHaveLength(1);
+    const res = await app.inject({ method: 'POST', url: '/api/trash', payload: { paths: [m.path] } });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(db.select().from(folderCovers).all()).toEqual([]);
   });
 });
