@@ -1,7 +1,7 @@
 import type { OperationResult } from '@stl-wrangler/shared';
 import { useMemo } from 'react';
 import { api } from '../lib/api';
-import { baseName } from '../lib/paths';
+import { baseName, joinPath, parentOf } from '../lib/paths';
 import { useRefresh } from '../lib/refresh';
 import { useDialogs, type DialogsApi, type TagTarget } from '../lib/dialogs';
 
@@ -63,7 +63,8 @@ export function useActions() {
         });
       },
 
-      async rename(path: string): Promise<boolean> {
+      /** Renames a folder, Model or STL. Resolves to its new path, or null if nothing changed. */
+      async rename(path: string): Promise<string | null> {
         const current = baseName(path);
         const isStl = current.toLowerCase().endsWith('.stl');
         const name = await dialogs.prompt({
@@ -73,12 +74,14 @@ export function useActions() {
           confirmLabel: 'Rename',
           selectTo: isStl ? current.length - 4 : current.length,
         });
-        if (name === null) return false;
-        return perform(dialogs, refresh, {
+        if (name === null) return null;
+        const renamed = await perform(dialogs, refresh, {
           title: `Rename ${current}`,
           confirmLabel: 'Rename',
           run: (preview) => api.rename(path, name, preview),
         });
+        // The server trims the name the same way.
+        return renamed ? joinPath(parentOf(path), name.trim()) : null;
       },
 
       async moveTo(paths: string[]): Promise<boolean> {

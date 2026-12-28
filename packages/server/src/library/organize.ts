@@ -165,6 +165,39 @@ async function checkMoves(ctx: LibraryContext, moves: Move[]): Promise<string[]>
   return warnings;
 }
 
+/**
+ * A chosen Cover image is stored relative to its folder or Model. When a
+ * subfolder holding it moves, rewrite the choice if the image is still
+ * somewhere the folder or Model may use; otherwise it goes stale (and the
+ * default shows), as when the image is deleted.
+ */
+function followChosenImages(tx: Tx, from: string, to: string): void {
+  const moved = (image: string) => (isInside(image, from) ? to + image.slice(from.length) : null);
+  const relativeTo = (folder: string, p: string) => (folder === '' ? p : p.slice(folder.length + 1));
+
+  for (const row of tx.select().from(folderCovers).all()) {
+    const now = moved(joinPath(row.path, row.image));
+    // A folder card may use images in it or one level down.
+    if (now && isInside(now, row.path) && relativeTo(row.path, now).split('/').length <= 2) {
+      tx.update(folderCovers)
+        .set({ image: relativeTo(row.path, now) })
+        .where(eq(folderCovers.path, row.path))
+        .run();
+    }
+  }
+  for (const m of presentModels(tx)) {
+    const item = tx.select().from(items).where(eq(items.modelId, m.id)).get();
+    if (!item || item.coverImage === null) continue;
+    const now = moved(joinPath(m.path, item.coverImage));
+    if (now && isInside(now, m.path)) {
+      tx.update(items)
+        .set({ coverImage: relativeTo(m.path, now) })
+        .where(eq(items.id, item.id))
+        .run();
+    }
+  }
+}
+
 /** Updates the records after `from` was moved to `to` on disk. */
 function applyMove(db: Db, { from, to }: Move): void {
   type PathColumn = typeof files.path | typeof models.path | typeof folderCovers.path;
@@ -191,6 +224,8 @@ function applyMove(db: Db, { from, to }: Move): void {
       .set({ path: moved(folderCovers.path) })
       .where(under(folderCovers.path, from))
       .run();
+
+    followChosenImages(tx, from, to);
 
     // Moving across a Model's boundary changes which Items exist.
     for (const f of presentFilesAt(tx, to)) reconcileMembership(tx, f);
