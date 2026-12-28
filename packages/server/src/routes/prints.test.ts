@@ -351,6 +351,38 @@ describe('Folder Covers', () => {
     expect((await cardOf('scenery'))!.coverUrl).toBe(img('scenery/b-ruins.png'));
   });
 
+  it('follows a chosen image when its subfolder is renamed, and lets go when it moves out of reach', async () => {
+    await setFolderCover('terrain', 'terrain/walls/wall.jpg');
+    const rename = await app.inject({
+      method: 'POST',
+      url: '/api/rename',
+      payload: { path: 'terrain/walls', name: 'ramparts' },
+    });
+    expect(rename.statusCode, rename.body).toBe(200);
+    expect((await cardOf('terrain'))!.coverUrl).toBe(img('terrain/ramparts/wall.jpg'));
+
+    const move = await app.inject({
+      method: 'POST',
+      url: '/api/move',
+      payload: { paths: ['terrain/ramparts'], to: '' },
+    });
+    expect(move.statusCode, move.body).toBe(200);
+    expect((await cardOf('terrain'))!.coverUrl).toBe(img('terrain/a-hill.webp'));
+  });
+
+  it('follows a Model’s chosen image when a subfolder inside the Model is renamed', async () => {
+    const m = markModel(db, root, 'terrain');
+    const itemId = itemOf(db, { modelId: m.id })!.id;
+    expect((await setCover(itemId, { kind: 'image', path: 'terrain/walls/deep/far.png' })).statusCode).toBe(204);
+    const rename = await app.inject({
+      method: 'POST',
+      url: '/api/rename',
+      payload: { path: 'terrain/walls/deep', name: 'far away' },
+    });
+    expect(rename.statusCode, rename.body).toBe(200);
+    expect((await model(m.id)).cover).toEqual({ kind: 'image', path: 'terrain/walls/far away/far.png' });
+  });
+
   it('passes the choice to the Model on mark, and back on unmark', async () => {
     await setFolderCover('terrain', 'terrain/b-ruins.png');
     const m = markModel(db, root, 'terrain');

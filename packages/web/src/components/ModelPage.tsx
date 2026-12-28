@@ -82,7 +82,7 @@ export function ModelPage({ id, partId, version }: { id: number; partId: number 
               })
             }
           >
-            Delete…
+            Move to Trash…
           </button>
         </div>
       </header>
@@ -97,7 +97,11 @@ export function ModelPage({ id, partId, version }: { id: number; partId: number 
                   ? undefined
                   : {
                       exists: selected.thumbnailUrl !== null,
-                      save: (png) => api.uploadThumbnail(selected.hash!, png),
+                      // The Model's card shows this Part only if it's the Cover, so a snapshot makes it the Cover.
+                      save: async (png) => {
+                        await api.uploadThumbnail(selected.hash!, png);
+                        await api.setCover(item.id, { kind: 'part', fileId: selected.id });
+                      },
                       reset: () => api.deleteThumbnail(selected.hash!),
                     }
               }
@@ -136,7 +140,7 @@ export function ModelPage({ id, partId, version }: { id: number; partId: number 
                 })
               }
             >
-              Delete {selected.partPath}…
+              Move {selected.partPath} to Trash…
             </button>
           )}
           {images.length > 0 && (

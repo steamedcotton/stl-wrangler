@@ -273,7 +273,8 @@ export interface CommitUploadResult {
 /** Something in the Trash. */
 export interface TrashEntry {
   id: number;
-  kind: 'model' | 'stl' | 'part';
+  /** `folder` is a plain folder, with whatever STLs, Models and other files it held. */
+  kind: 'model' | 'stl' | 'part' | 'folder';
   name: string;
   /** Where it was, library-relative. */
   originalPath: string;

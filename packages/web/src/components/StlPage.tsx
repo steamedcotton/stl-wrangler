@@ -70,7 +70,7 @@ export function StlPage({ id, version }: { id: number; version: number }) {
               })
             }
           >
-            Delete…
+            Move to Trash…
           </button>
         </div>
       </header>

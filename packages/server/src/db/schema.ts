@@ -119,7 +119,7 @@ export const photos = sqliteTable('photos', {
  */
 export const trash = sqliteTable('trash', {
   id: integer('id').primaryKey({ autoIncrement: true }),
-  kind: text('kind', { enum: ['model', 'stl', 'part'] }).notNull(),
+  kind: text('kind', { enum: ['model', 'stl', 'part', 'folder'] }).notNull(),
   /** Where it was, library-relative. */
   originalPath: text('original_path').notNull(),
   /** Folder name inside `<dataDir>/trash/`. */

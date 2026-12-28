@@ -8,13 +8,14 @@ import { files, folderCovers, models, trash } from '../db/schema.js';
 import { isDataPath, type LibraryContext } from './browse.js';
 import { DomainError } from './errors.js';
 import { presentModels, reconcileMembership } from './models.js';
-import { isInside, isNormalized, joinPath, parentOf, toAbsolute, toRelative } from './paths.js';
+import { isHidden, isInside, isNormalized, joinPath, parentOf, toAbsolute, toRelative } from './paths.js';
 import { clearOrphanPhotos } from './photos.js';
 import { pruneTags } from './tags.js';
 import { thumbnailUrl } from './thumbnails.js';
 
-// The Trash (ADR 0002). Deleting moves a Model's folder, a Standalone STL or
-// a Part into <dataDir>/trash/<storedName>/ and points its records there,
+// The Trash (ADR 0002). Deleting moves a Model's folder, a Standalone STL, a
+// Part or a plain folder (with any STLs and Models in it) into
+// <dataDir>/trash/<storedName>/ and points its records there,
 // keeping their tags and photos. A trashed record has `missingSince` set, so
 // it's absent everywhere, and `trashId` set, so it's never re-linked or
 // forgotten as Missing. Restore moves it back; Clean-up deletes it for good.
@@ -27,7 +28,8 @@ type ModelRow = typeof models.$inferSelect;
 type Target =
   | { kind: 'model'; path: string; model: ModelRow }
   | { kind: 'stl'; path: string; file: FileRow }
-  | { kind: 'part'; path: string; file: FileRow; model: ModelRow };
+  | { kind: 'part'; path: string; file: FileRow; model: ModelRow }
+  | { kind: 'folder'; path: string };
 
 const trashDir = (ctx: LibraryContext) => path.join(ctx.dataDir, 'trash');
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -39,8 +41,9 @@ const at = (column: typeof files.path | typeof models.path, p: string) =>
 const swapped = (column: typeof files.path | typeof models.path, from: string, to: string) =>
   sql`${to} || substr(${column}, length(${from}) + 1)`;
 
-function resolve(conn: Conn, p: string): Target {
-  if (!isNormalized(p) || p === '' || isDataPath(p)) throw new DomainError(`Not a usable path: ${p}`);
+async function resolve(ctx: LibraryContext, p: string): Promise<Target> {
+  const conn = ctx.db;
+  if (!isNormalized(p) || p === '' || isDataPath(p) || isHidden(p)) throw new DomainError(`Not a usable path: ${p}`);
   const model = conn
     .select()
     .from(models)
@@ -52,22 +55,33 @@ function resolve(conn: Conn, p: string): Target {
     .from(files)
     .where(and(eq(files.path, p), isNull(files.missingSince)))
     .get();
-  if (!file) throw new DomainError(`${p} isn’t a Model or an STL in the library`);
+  if (!file) {
+    const st = await lstat(toAbsolute(ctx.libraryRoot, p)).catch(() => null);
+    if (!st?.isDirectory()) throw new DomainError(`${p} isn’t a folder, a Model or an STL in the library`);
+    const around = presentModels(conn).find((m) => isInside(p, m.path));
+    if (around) {
+      throw new DomainError(
+        `${path.posix.basename(p)} is inside the Model ${path.posix.basename(around.path)}: delete its Parts, or the whole Model`,
+      );
+    }
+    return { kind: 'folder', path: p };
+  }
   if (file.modelId === null) return { kind: 'stl', path: p, file };
   const owner = conn.select().from(models).where(eq(models.id, file.modelId)).get()!;
   return { kind: 'part', path: p, file, model: owner };
 }
 
 /** Resolves and checks a batch. Paths inside another path of the batch are covered by it and dropped. */
-function resolveAll(conn: Conn, paths: string[]): Target[] {
+async function resolveAll(ctx: LibraryContext, paths: string[]): Promise<Target[]> {
   if (paths.length === 0) throw new DomainError('Nothing to delete');
   const unique = [...new Set(paths)];
-  const targets = unique.map((p) => resolve(conn, p));
+  const targets: Target[] = [];
+  for (const p of unique) targets.push(await resolve(ctx, p));
   return targets.filter((t) => !targets.some((o) => o !== t && isInside(t.path, o.path)));
 }
 
 function stlsIn(conn: Conn, t: Target): FileRow[] {
-  if (t.kind !== 'model') return [t.file];
+  if (t.kind === 'stl' || t.kind === 'part') return [t.file];
   return conn
     .select()
     .from(files)
@@ -75,9 +89,9 @@ function stlsIn(conn: Conn, t: Target): FileRow[] {
     .all();
 }
 
-/** Moves Models, Standalone STLs and Parts to the Trash. With `preview`, only checks and returns the warnings. */
+/** Moves Models, Standalone STLs, Parts and plain folders to the Trash. With `preview`, only checks and returns the warnings. */
 export async function trashPaths(ctx: LibraryContext, paths: string[], { preview = false } = {}): Promise<string[]> {
-  const targets = resolveAll(ctx.db, paths);
+  const targets = await resolveAll(ctx, paths);
   for (const t of targets) {
     if (!(await lstat(toAbsolute(ctx.libraryRoot, t.path)).catch(() => null)))
       throw new DomainError(`${t.path} no longer exists`);
@@ -91,6 +105,9 @@ export async function trashPaths(ctx: LibraryContext, paths: string[], { preview
   const warnings = [
     `${what} (${plural(stls.length, 'STL')}, ${formatBytes(bytes)}) will go to the Trash${carries}. You can restore from the Trash until you clean up.`,
   ];
+  if (targets.some((t) => t.kind === 'folder')) {
+    warnings.push('Folders go with everything in them, including files that aren’t STLs.');
+  }
   for (const t of targets) {
     if (t.kind === 'part')
       warnings.push(
@@ -132,10 +149,11 @@ async function trashOne(ctx: LibraryContext, t: Target): Promise<void> {
       tx.delete(folderCovers)
         .where(or(eq(folderCovers.path, t.path), sql`instr(${folderCovers.path}, ${t.path + '/'}) = 1`))
         .run();
-      if (t.kind === 'model') {
+      // A Model's folder, and any Models inside a plain folder, go along.
+      if (t.kind === 'model' || t.kind === 'folder') {
         tx.update(models)
-          .set({ ...gone, path: newPath, relinkPath: null })
-          .where(eq(models.id, t.model.id))
+          .set({ ...gone, path: swapped(models.path, t.path, newPath), relinkPath: null })
+          .where(and(isNull(models.missingSince), at(models.path, t.path)))
           .run();
       }
       tx.update(files)
@@ -186,8 +204,10 @@ export async function restore(ctx: LibraryContext, trashId: number): Promise<{ p
   if (entry.kind === 'part' && owner && owner.missingSince === null && entry.partPath) {
     wanted = joinPath(owner.path, entry.partPath);
   }
-  const isFolder = entry.kind === 'model';
-  if (isFolder) {
+  const isFolder = entry.kind === 'model' || entry.kind === 'folder';
+  const holdsModels =
+    ctx.db.select({ id: models.id }).from(models).where(eq(models.trashId, trashId)).get() !== undefined;
+  if (holdsModels) {
     const around = presentModels(ctx.db).find((m) => isInside(wanted, m.path));
     if (around) {
       throw new DomainError(
@@ -216,7 +236,7 @@ export async function restore(ctx: LibraryContext, trashId: number): Promise<{ p
 
     const back = { missingSince: null, trashId: null };
     tx.update(models)
-      .set({ ...back, path: dest })
+      .set({ ...back, path: swapped(models.path, storedRel, dest) })
       .where(eq(models.trashId, trashId))
       .run();
     const restored = tx

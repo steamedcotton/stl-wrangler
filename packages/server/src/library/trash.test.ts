@@ -173,11 +173,59 @@ describe('trash and restore', () => {
     ).toEqual(['dragon', 'orc.stl']);
   });
 
-  it('refuses paths that aren’t Models or STLs', async () => {
-    await library({ 'plain/orc.stl': 'orc' });
-    await expect(trashPaths(ctx, ['plain'])).rejects.toThrow(/isn’t a Model or an STL/);
+  it('refuses paths that aren’t folders, Models or STLs, and folders inside a Model', async () => {
+    await library({ 'plain/notes.txt': 'txt', 'dragon/arms/left.stl': 'l', 'dragon/body.stl': 'b' });
+    markModel(db, root, 'dragon');
+    await expect(trashPaths(ctx, ['plain/notes.txt'])).rejects.toThrow(/isn’t a folder, a Model or an STL/);
+    await expect(trashPaths(ctx, ['nowhere'])).rejects.toThrow(/isn’t a folder, a Model or an STL/);
+    await expect(trashPaths(ctx, ['dragon/arms'])).rejects.toThrow(/inside the Model dragon/);
     await expect(trashPaths(ctx, ['.stl-wrangler/library.db'])).rejects.toThrow(/Not a usable path/);
+    await expect(trashPaths(ctx, ['.stl-wrangler'])).rejects.toThrow(/Not a usable path/);
     await expect(trashPaths(ctx, ['../outside.stl'])).rejects.toThrow(/Not a usable path/);
+  });
+
+  it('moves a plain folder with its STLs, Models and other files, and restores them all', async () => {
+    await library({
+      'terrain/hill.stl': 'hill',
+      'terrain/readme.txt': 'text',
+      'terrain/ruins/wall.stl': 'wall',
+      'terrain/ruins/tower.stl': 'tower',
+      'terrain/ruins/render.png': 'png',
+      'keep.stl': 'keep',
+    });
+    const ruins = markModel(db, root, 'terrain/ruins');
+    addTag(db, { fileId: fileByPath(db, 'terrain/hill.stl').id }, 'scenery');
+    addTag(db, { modelId: ruins.id }, 'ruins');
+
+    const warnings = await trashPaths(ctx, ['terrain'], { preview: true });
+    expect(warnings.join(' ')).toMatch(/terrain \(3 STLs, .*\) will go to the Trash/);
+    expect(warnings.join(' ')).toMatch(/everything in them/);
+    expect(onDisk('terrain')).toBe(true);
+
+    await trashPaths(ctx, ['terrain']);
+    expect(onDisk('terrain')).toBe(false);
+    expect(await names('')).toEqual(['keep.stl']);
+    expect(listTrash(ctx)).toEqual([expect.objectContaining({ kind: 'folder', name: 'terrain', stlCount: 3 })]);
+    expect(await modelDetail(ctx, ruins.id)).toBeNull();
+
+    const { path: back } = await restore(ctx, entry('terrain').id);
+    expect(back).toBe('terrain');
+    expect(onDisk('terrain/readme.txt') && onDisk('terrain/ruins/render.png')).toBe(true);
+    expect(await names('terrain')).toEqual(['hill.stl', 'ruins']);
+    expect(modelByPath(db, 'terrain/ruins')?.id).toBe(ruins.id);
+    expect((await modelDetail(ctx, ruins.id))!.parts.map((p) => p.partPath)).toEqual(['tower.stl', 'wall.stl']);
+    expect(tagNames(db, { fileId: fileByPath(db, 'terrain/hill.stl').id })).toEqual(['scenery']);
+    expect(tagNames(db, { modelId: ruins.id })).toEqual(['ruins']);
+    expect(listTrash(ctx)).toEqual([]);
+    expect(trashFolders()).toEqual([]);
+  });
+
+  it('won’t restore a folder holding Models inside what has since become a Model', async () => {
+    await library({ 'box/set/ruins/wall.stl': 'wall', 'box/loose.stl': 'loose' });
+    markModel(db, root, 'box/set/ruins');
+    await trashPaths(ctx, ['box/set']);
+    markModel(db, root, 'box');
+    await expect(restore(ctx, entry('set').id)).rejects.toThrow(/can’t go back inside the Model box/);
   });
 
   it('never re-links a trashed STL to a copy that appears elsewhere', async () => {

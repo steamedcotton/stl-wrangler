@@ -74,6 +74,19 @@ export function FolderView({ path, version }: { path: string; version: number })
         </button>
         {uploader.buttons}
         {path !== '' && (
+          <button
+            type="button"
+            onClick={() =>
+              void actions.rename(path).then((to) => {
+                // Stay on the folder under its new name.
+                if (to !== null) replaceRoute({ view: 'folder', path: to });
+              })
+            }
+          >
+            Rename folder
+          </button>
+        )}
+        {path !== '' && (
           <button type="button" onClick={() => void actions.markModels([path])}>
             Mark this folder as a Model
           </button>
@@ -98,16 +111,14 @@ export function FolderView({ path, version }: { path: string; version: number })
               Tag…
             </button>
           )}
-          {allItems && (
-            <button type="button" onClick={() => void actions.deleteToTrash(chosen.map((e) => e.path)).then(done)}>
-              Delete…
-            </button>
-          )}
+          <button type="button" onClick={() => void actions.deleteToTrash(chosen.map((e) => e.path)).then(done)}>
+            Move to Trash…
+          </button>
           <button type="button" onClick={() => void actions.moveTo(chosen.map((e) => e.path)).then(done)}>
             Move to…
           </button>
           {only && (
-            <button type="button" onClick={() => void actions.rename(only.path).then(done)}>
+            <button type="button" onClick={() => void actions.rename(only.path).then((to) => done(to !== null))}>
               Rename
             </button>
           )}
