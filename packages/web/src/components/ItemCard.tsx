@@ -47,9 +47,13 @@ export function ItemCard({ item, matchedParts = [] }: { item: ItemSummary; match
 export function FolderCard({ folder }: { folder: FolderSummary }) {
   return (
     <a className="folder" href={routeHref({ view: 'folder', path: folder.path })}>
-      <span className="folder-icon" aria-hidden>
-        ▸
-      </span>
+      {folder.coverUrl ? (
+        <img className="folder-cover" src={folder.coverUrl} alt="" loading="lazy" />
+      ) : (
+        <span className="folder-icon" aria-hidden>
+          ▸
+        </span>
+      )}
       <span className="folder-name" title={folder.name}>
         {folder.name}
       </span>

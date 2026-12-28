@@ -61,7 +61,7 @@ describe('GET /api/folders', () => {
     const listing = await getJson<FolderListing>('/api/folders');
 
     expect(listing.modelId).toBeNull();
-    expect(listing.folders).toEqual([{ name: 'minis', path: 'minis', stlCount: 2 }]);
+    expect(listing.folders).toEqual([{ name: 'minis', path: 'minis', stlCount: 2, coverUrl: null }]);
     expect(listing.items.map((i) => [i.kind, i.name, i.partCount])).toEqual([
       ['stl', 'cube.stl', 1],
       ['model', 'dragon', 2],
@@ -121,7 +121,9 @@ describe('Covers', () => {
       headers: { 'content-type': 'image/png' },
       body: PNG,
     });
-    expect((await getJson<FolderListing>('/api/folders')).items[0]?.coverUrl).toBe(`/api/thumbnails/${big.hash}`);
+    expect((await getJson<FolderListing>('/api/folders')).items[0]?.coverUrl).toMatch(
+      new RegExp(`^/api/thumbnails/${big.hash}\\?v=\\d+$`),
+    );
   });
 });
 
@@ -189,6 +191,27 @@ describe('Thumbnails', () => {
     expect(got.statusCode).toBe(200);
     expect(got.rawPayload.equals(PNG)).toBe(true);
     expect(await getJson<ThumbnailJob[]>('/api/thumbnails/missing')).toEqual([]);
+  });
+
+  it('gives a replaced Thumbnail a new URL, and drops it on DELETE so it is rendered again', async () => {
+    await library({ 'cube.stl': 'cube' });
+    const { hash } = fileByPath(db, 'cube.stl');
+    const a = await app();
+    const put = () =>
+      a.inject({ method: 'PUT', url: `/api/thumbnails/${hash}`, headers: { 'content-type': 'image/png' }, body: PNG });
+    const url = async () => (await getJson<FolderListing>('/api/folders')).items[0]?.coverUrl;
+
+    await put();
+    const first = await url();
+    // Make the modification time move on even on coarse-grained filesystems.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await put();
+    expect(await url()).not.toBe(first);
+
+    expect((await a.inject({ method: 'DELETE', url: `/api/thumbnails/${hash}` })).statusCode).toBe(204);
+    expect(await url()).toBeNull();
+    expect((await getJson<ThumbnailJob[]>('/api/thumbnails/missing')).map((j) => j.hash)).toEqual([hash]);
+    expect((await a.inject({ method: 'DELETE', url: '/api/thumbnails/..%2F..%2Fetc' })).statusCode).toBe(404);
   });
 
   it('refuses uploads that are not PNGs or are for unknown hashes', async () => {

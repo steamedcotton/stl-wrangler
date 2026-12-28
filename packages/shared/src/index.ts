@@ -13,7 +13,8 @@ export interface LibraryFile {
   size: number;
   /** xxhash64 of the contents as hex; null until hashing finishes. */
   hash: string | null;
-  hasThumbnail: boolean;
+  /** Null until a Thumbnail exists. Changes when the Thumbnail is replaced. */
+  thumbnailUrl: string | null;
 }
 
 export interface HealthResponse {
@@ -56,6 +57,8 @@ export interface FolderSummary {
   path: string;
   /** STLs anywhere under this folder. */
   stlCount: number;
+  /** The chosen folder image, else the first image in it or one level down; null if none. */
+  coverUrl: string | null;
 }
 
 export interface FolderListing {
@@ -68,6 +71,18 @@ export interface FolderListing {
   modelId: number | null;
   folders: FolderSummary[];
   items: ItemSummary[];
+  /** Images directly in this folder. */
+  images: FolderImage[];
+  /** Images this folder's card can use as its Cover: in it, or one level down. */
+  coverImages: FolderImage[];
+  /** The image chosen as this folder's Cover (library path), if it still exists. */
+  cover: string | null;
+}
+
+/** PUT /api/folders/cover. `image` is a library path; null goes back to the default. */
+export interface SetFolderCoverRequest {
+  path: string;
+  image: string | null;
 }
 
 /** An STL inside a Model. */
@@ -96,8 +111,8 @@ export interface PrintPhoto {
 }
 
 /**
- * A Cover the user chose. `part` and `image` are for Models only; `path` is
- * library-relative.
+ * A Cover the user chose. `part` is for Models only. `image` is an image in a
+ * Model's folder, or in a Standalone STL's own folder; `path` is library-relative.
  */
 export type CoverChoice =
   { kind: 'photo'; photoId: number } | { kind: 'part'; fileId: number } | { kind: 'image'; path: string };
@@ -115,7 +130,12 @@ export interface StlDetail {
   item: ItemSummary;
   file: LibraryFile;
   photos: PrintPhoto[];
-  /** The chosen Cover (a Print Photo), or null for the Thumbnail. */
+  /** Images in the STL's folder, which it can use as its Cover. */
+  images: FolderImage[];
+  /**
+   * The chosen Cover (a Print Photo or an image in its folder), or null for
+   * the default: an image with the same name, else the Thumbnail.
+   */
   cover: CoverChoice | null;
 }
 

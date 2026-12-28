@@ -11,6 +11,7 @@ import { coverCandidates } from '../lib/covers';
 import { isPhoto } from '../lib/picked';
 import { useFileDrop } from '../lib/useFileDrop';
 import { CoverPicker } from './CoverPicker';
+import { FolderImages } from './FolderImages';
 import { Prints } from './Prints';
 import { useActions } from './useActions';
 import { usePhotoAdder } from './usePhotoAdder';
@@ -28,7 +29,8 @@ export function StlPage({ id, version }: { id: number; version: number }) {
 
   if (error) return <p className="error page">{error}</p>;
   if (!data) return null;
-  const { item, photos, cover } = data;
+  const { item, photos, images, cover } = data;
+  const canChoose = photos.length > 0 || images.length > 0;
 
   return (
     <section className="page">
@@ -48,9 +50,9 @@ export function StlPage({ id, version }: { id: number; version: number }) {
           </button>
           <button
             type="button"
-            disabled={photos.length === 0}
+            disabled={!canChoose}
             onClick={() => setChoosingCover(true)}
-            title={photos.length === 0 ? 'Add a photo of a print to use it as the cover' : undefined}
+            title={canChoose ? undefined : 'Add a photo of a print, or an image beside the STL, to use it as the cover'}
           >
             Choose cover…
           </button>
@@ -73,15 +75,37 @@ export function StlPage({ id, version }: { id: number; version: number }) {
         </div>
       </header>
       <div className="viewer">
-        <StlViewer url={api.fileContentUrl(id)} />
+        <StlViewer
+          url={api.fileContentUrl(id)}
+          thumbnail={
+            data.file.hash === null
+              ? undefined
+              : {
+                  exists: data.file.thumbnailUrl !== null,
+                  save: (png) => api.uploadThumbnail(data.file.hash!, png),
+                  reset: () => api.deleteThumbnail(data.file.hash!),
+                }
+          }
+        />
       </div>
+      {images.length > 0 && (
+        <section>
+          <h3 className="section-title">Images in this folder</h3>
+          <FolderImages
+            className="folder-images"
+            images={images}
+            cover={cover?.kind === 'image' ? cover.path : null}
+            setCover={(img) => api.setCover(item.id, { kind: 'image', path: img.path })}
+          />
+        </section>
+      )}
       <Prints itemId={item.id} photos={photos} cover={cover} adder={photoAdder} />
       {choosingCover && (
         <CoverPicker
-          itemId={item.id}
           current={cover}
-          candidates={coverCandidates(photos, [], [])}
-          defaultHint="The Thumbnail"
+          save={(choice) => api.setCover(item.id, choice)}
+          candidates={coverCandidates(photos, images, [])}
+          defaultHint="Same-name image, else Thumbnail"
           onClose={() => setChoosingCover(false)}
         />
       )}

@@ -26,7 +26,7 @@ it('lists files and serves their contents', async () => {
 
   const list = await app.inject({ method: 'GET', url: '/api/files' });
   const body = list.json<LibraryFile[]>();
-  expect(body).toEqual([expect.objectContaining({ path: 'cube.stl', name: 'cube.stl', hasThumbnail: false })]);
+  expect(body).toEqual([expect.objectContaining({ path: 'cube.stl', name: 'cube.stl', thumbnailUrl: null })]);
 
   const content = await app.inject({ method: 'GET', url: `/api/files/${body[0]!.id}/content` });
   expect(content.statusCode).toBe(200);

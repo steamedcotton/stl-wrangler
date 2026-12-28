@@ -15,8 +15,8 @@ import path from 'node:path';
 import { DATA_DIR_NAME } from '../config.js';
 import type { Db } from '../db/client.js';
 import { files, items, itemTags, models, tags } from '../db/schema.js';
-import { chosenCover } from './covers.js';
-import { isInside, toAbsolute } from './paths.js';
+import { chosenCover, chosenFolderCover, matchingImage } from './covers.js';
+import { isInside, parentOf, toAbsolute } from './paths.js';
 import { listPhotos, photoPreviewUrl } from './photos.js';
 import { thumbnailUrl } from './thumbnails.js';
 
@@ -55,12 +55,14 @@ export function toLibraryFile(dataDir: string, r: FileRow): LibraryFile {
     name: path.posix.basename(r.path),
     size: r.size,
     hash: r.hash,
-    hasThumbnail: thumbnailUrl(dataDir, r.hash) !== null,
+    thumbnailUrl: thumbnailUrl(dataDir, r.hash),
   };
 }
 
 /** Files strictly inside `folder`: SQL condition. '' means the whole library. */
 const under = (folder: string) => sql`instr(${files.path}, ${folder === '' ? '' : folder + '/'}) = 1`;
+
+const toFolderImage = (p: string): FolderImage => ({ name: path.posix.basename(p), path: p, url: imageUrl(p) });
 
 /** Images in `folder`, shallowest first, then by name. Looks `maxDepth` levels below it. */
 async function folderImages(libraryRoot: string, folder: string, maxDepth: number): Promise<string[]> {
@@ -123,7 +125,7 @@ function coverUrlOf(ctx: LibraryContext, cover: CoverChoice, parts: FileRow[]): 
 }
 
 async function modelCover(ctx: LibraryContext, m: ModelRow, item: ItemRow, parts: FileRow[]) {
-  const cover = await chosenCover(ctx, item, m.path, new Set(parts.map((p) => p.id)));
+  const cover = await chosenCover(ctx, item, { kind: 'model', folder: m.path }, new Set(parts.map((p) => p.id)));
   const chosenUrl = cover && coverUrlOf(ctx, cover, parts);
   if (chosenUrl) return { cover, coverUrl: chosenUrl };
   // Default: the first image in the folder, else the largest Part's Thumbnail.
@@ -174,7 +176,37 @@ export async function modelSummaries(ctx: LibraryContext, rows: ModelRow[]): Pro
   );
 }
 
-export function stlSummaries(ctx: LibraryContext, rows: FileRow[]): ItemSummary[] {
+/**
+ * Names of the images directly in each folder, read once per folder.
+ * Summaries of many STLs in the same folder share one readdir.
+ */
+function imageNamesIn(libraryRoot: string) {
+  const cache = new Map<string, Promise<string[]>>();
+  return (folder: string) => {
+    let names = cache.get(folder);
+    if (!names) {
+      names = folderImages(libraryRoot, folder, 0).then((paths) => paths.map((p) => path.posix.basename(p)));
+      cache.set(folder, names);
+    }
+    return names;
+  };
+}
+
+async function stlCover(
+  ctx: LibraryContext,
+  f: FileRow,
+  item: ItemRow,
+  imageNames: (folder: string) => Promise<string[]>,
+) {
+  const cover = await chosenCover(ctx, item, { kind: 'stl', folder: parentOf(f.path) }, new Set());
+  const chosenUrl = cover && coverUrlOf(ctx, cover, []);
+  if (chosenUrl) return { cover, coverUrl: chosenUrl };
+  // Default: an image with the same name beside it, else its Thumbnail.
+  const match = matchingImage(f.path, await imageNames(parentOf(f.path)));
+  return { cover, coverUrl: match !== null ? imageUrl(match) : thumbnailUrl(ctx.dataDir, f.hash) };
+}
+
+export async function stlSummaries(ctx: LibraryContext, rows: FileRow[]): Promise<ItemSummary[]> {
   if (rows.length === 0) return [];
   const itemRows = ctx.db
     .select()
@@ -191,29 +223,34 @@ export function stlSummaries(ctx: LibraryContext, rows: FileRow[]): ItemSummary[
     ctx.db,
     itemRows.map((i) => i.id),
   );
+  const imageNames = imageNamesIn(ctx.libraryRoot);
 
-  return rows.flatMap((f) => {
-    const item = itemByFile.get(f.id);
-    if (item === undefined) return [];
-    const id = item.id;
-    return [
-      {
-        id,
-        kind: 'stl' as const,
+  const summaries = await Promise.all(
+    rows.map(async (f): Promise<ItemSummary | null> => {
+      const item = itemByFile.get(f.id);
+      if (item === undefined) return null;
+      const { coverUrl } = await stlCover(ctx, f, item, imageNames);
+      return {
+        id: item.id,
+        kind: 'stl',
         modelId: null,
         fileId: f.id,
         name: path.posix.basename(f.path),
         path: f.path,
         size: f.size,
         partCount: 1,
-        tags: tagMap.get(id) ?? [],
-        // A Standalone STL's only possible chosen Cover is a Print Photo.
-        coverUrl:
-          (item.coverPhotoId !== null && photoPreviewUrl(ctx.db, item.coverPhotoId)) ||
-          thumbnailUrl(ctx.dataDir, f.hash),
-      },
-    ];
-  });
+        tags: tagMap.get(item.id) ?? [],
+        coverUrl,
+      };
+    }),
+  );
+  return summaries.filter((s): s is ItemSummary => s !== null);
+}
+
+/** A plain folder's card Cover: the chosen image, else the first image in it or one level down. */
+async function folderCoverUrl(ctx: LibraryContext, folder: string): Promise<string | null> {
+  const image = (await chosenFolderCover(ctx, folder)) ?? (await folderImages(ctx.libraryRoot, folder, 1))[0];
+  return image === undefined ? null : imageUrl(image);
 }
 
 /** The present Model at or above `folder`, if any. */
@@ -233,7 +270,8 @@ export async function listFolder(ctx: LibraryContext, folder: string): Promise<F
   if (!(await stat(abs).catch(() => null))?.isDirectory()) return null;
 
   const model = modelAtOrAbove(ctx.db, folder);
-  if (model) return { path: folder, modelId: model.id, folders: [], items: [] };
+  if (model)
+    return { path: folder, modelId: model.id, folders: [], items: [], images: [], coverImages: [], cover: null };
 
   const subfolders = (await readdir(abs, { withFileTypes: true }))
     .filter((e) => e.isDirectory() && !e.name.startsWith('.'))
@@ -248,18 +286,22 @@ export async function listFolder(ctx: LibraryContext, folder: string): Promise<F
           .all();
   const modelPaths = new Set(modelsHere.map((m) => m.path));
 
-  const folders: FolderSummary[] = subfolders
-    .filter((p) => !modelPaths.has(p))
-    .map((p) => ({
-      name: path.posix.basename(p),
-      path: p,
-      stlCount: ctx.db
-        .select({ n: count() })
-        .from(files)
-        .where(and(isNull(files.missingSince), under(p)))
-        .get()!.n,
-    }))
-    .sort((a, b) => byName(a.name, b.name));
+  const folders: FolderSummary[] = (
+    await Promise.all(
+      subfolders
+        .filter((p) => !modelPaths.has(p))
+        .map(async (p) => ({
+          name: path.posix.basename(p),
+          path: p,
+          stlCount: ctx.db
+            .select({ n: count() })
+            .from(files)
+            .where(and(isNull(files.missingSince), under(p)))
+            .get()!.n,
+          coverUrl: await folderCoverUrl(ctx, p),
+        })),
+    )
+  ).sort((a, b) => byName(a.name, b.name));
 
   const prefix = folder === '' ? '' : folder + '/';
   const stlsHere = ctx.db
@@ -276,8 +318,18 @@ export async function listFolder(ctx: LibraryContext, folder: string): Promise<F
     )
     .all();
 
-  const all = [...(await modelSummaries(ctx, modelsHere)), ...stlSummaries(ctx, stlsHere)];
-  return { path: folder, modelId: null, folders, items: all.sort((a, b) => byName(a.name, b.name)) };
+  const all = [...(await modelSummaries(ctx, modelsHere)), ...(await stlSummaries(ctx, stlsHere))];
+  // The library root has no card, so no Cover.
+  const coverImages = folder === '' ? [] : (await folderImages(ctx.libraryRoot, folder, 1)).map(toFolderImage);
+  return {
+    path: folder,
+    modelId: null,
+    folders,
+    items: all.sort((a, b) => byName(a.name, b.name)),
+    images: (await folderImages(ctx.libraryRoot, folder, 0)).map(toFolderImage),
+    coverImages,
+    cover: folder === '' ? null : await chosenFolderCover(ctx, folder),
+  };
 }
 
 export async function modelDetail(ctx: LibraryContext, modelId: number): Promise<ModelDetail | null> {
@@ -287,26 +339,32 @@ export async function modelDetail(ctx: LibraryContext, modelId: number): Promise
   const [item] = await modelSummaries(ctx, [model]);
   const present = presentParts(ctx.db, model.id);
   const itemRow = ctx.db.select().from(items).where(eq(items.modelId, model.id)).get()!;
-  const cover = await chosenCover(ctx, itemRow, model.path, new Set(present.map((p) => p.id)));
+  const cover = await chosenCover(
+    ctx,
+    itemRow,
+    { kind: 'model', folder: model.path },
+    new Set(present.map((p) => p.id)),
+  );
   const parts: Part[] = present
     .map((f) => ({ ...toLibraryFile(ctx.dataDir, f), partPath: f.path.slice(model.path.length + 1) }))
     .sort((a, b) => byName(a.partPath, b.partPath));
-  const images: FolderImage[] = (await folderImages(ctx.libraryRoot, model.path, 3)).map((p) => ({
-    name: path.posix.basename(p),
-    path: p,
-    url: imageUrl(p),
-  }));
+  const images = (await folderImages(ctx.libraryRoot, model.path, 3)).map(toFolderImage);
   return { item: item!, parts, images, photos: listPhotos(ctx.db, itemRow.id), cover };
 }
 
 /** A Standalone STL. Null for a Part (it's shown on its Model's page) or a Missing file. */
-export function stlDetail(ctx: LibraryContext, fileId: number): StlDetail | null {
+export async function stlDetail(ctx: LibraryContext, fileId: number): Promise<StlDetail | null> {
   const file = ctx.db.select().from(files).where(eq(files.id, fileId)).get();
   if (!file || file.missingSince || file.modelId !== null) return null;
-  const [item] = stlSummaries(ctx, [file]);
+  const [item] = await stlSummaries(ctx, [file]);
   if (!item) return null;
   const itemRow = ctx.db.select().from(items).where(eq(items.id, item.id)).get()!;
-  const cover: CoverChoice | null =
-    itemRow.coverPhotoId !== null ? { kind: 'photo', photoId: itemRow.coverPhotoId } : null;
-  return { item, file: toLibraryFile(ctx.dataDir, file), photos: listPhotos(ctx.db, item.id), cover };
+  const cover = await chosenCover(ctx, itemRow, { kind: 'stl', folder: parentOf(file.path) }, new Set());
+  return {
+    item,
+    file: toLibraryFile(ctx.dataDir, file),
+    photos: listPhotos(ctx.db, item.id),
+    images: (await folderImages(ctx.libraryRoot, parentOf(file.path), 0)).map(toFolderImage),
+    cover,
+  };
 }

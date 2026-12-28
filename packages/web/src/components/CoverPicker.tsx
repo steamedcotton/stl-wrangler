@@ -1,20 +1,19 @@
-import type { CoverChoice } from '@stl-wrangler/shared';
 import { useState } from 'react';
-import { api } from '../lib/api';
 import { sameChoice, type Candidate } from '../lib/covers';
 import { useRefresh } from '../lib/refresh';
 import { Modal } from './Modal';
 
-export function CoverPicker({
-  itemId,
+/** Picks a Cover from `candidates` and saves it with `save`: an Item's, or a plain folder's. */
+export function CoverPicker<T>({
   current,
   candidates,
+  save,
   defaultHint,
   onClose,
 }: {
-  itemId: number;
-  current: CoverChoice | null;
-  candidates: Candidate[];
+  current: T | null;
+  candidates: Candidate<T>[];
+  save: (choice: T | null) => Promise<unknown>;
   /** What the default Cover is, in words. */
   defaultHint: string;
   onClose: () => void;
@@ -23,10 +22,10 @@ export function CoverPicker({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const choose = async (choice: CoverChoice | null) => {
+  const choose = async (choice: T | null) => {
     setBusy(true);
     try {
-      await api.setCover(itemId, choice);
+      await save(choice);
       refresh();
       onClose();
     } catch (err) {

@@ -1,11 +1,14 @@
 import type { ItemSummary } from '@stl-wrangler/shared';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
+import { folderCoverCandidates } from '../lib/covers';
 import { replaceRoute } from '../lib/route';
 import { useSelection } from '../lib/selection';
 import { useFetch } from '../lib/useFetch';
 import { useThumbnailFocus } from '../thumbnails/focus';
 import { Breadcrumbs } from './Breadcrumbs';
+import { CoverPicker } from './CoverPicker';
+import { FolderImages } from './FolderImages';
 import { FolderCard, ItemCard } from './ItemCard';
 import { Selectable } from './Selectable';
 import { useUploader } from './Uploader';
@@ -23,6 +26,7 @@ interface Entry {
 export function FolderView({ path, version }: { path: string; version: number }) {
   const { data, error } = useFetch(`folder:${path}`, version, () => api.listFolder(path));
   const actions = useActions();
+  const [choosingCover, setChoosingCover] = useState(false);
   const uploader = useUploader(path, { allowNewModel: true });
   useThumbnailFocus(path);
 
@@ -72,6 +76,11 @@ export function FolderView({ path, version }: { path: string; version: number })
         {path !== '' && (
           <button type="button" onClick={() => void actions.markModels([path])}>
             Mark this folder as a Model
+          </button>
+        )}
+        {path !== '' && data && data.coverImages.length > 0 && (
+          <button type="button" onClick={() => setChoosingCover(true)}>
+            Choose cover…
           </button>
         )}
         {entries.length > 0 && !selecting && (
@@ -149,6 +158,27 @@ export function FolderView({ path, version }: { path: string; version: number })
             </Selectable>
           ))}
         </div>
+      )}
+      {data && data.images.length > 0 && (
+        <section>
+          <h3 className="section-title">Images</h3>
+          <FolderImages
+            className="folder-images"
+            images={data.images}
+            // The library root has no card, so no Cover.
+            cover={path === '' ? undefined : data.cover}
+            setCover={path === '' ? undefined : (img) => api.setFolderCover(path, img.path)}
+          />
+        </section>
+      )}
+      {choosingCover && data && (
+        <CoverPicker
+          current={data.cover}
+          candidates={folderCoverCandidates(path, data.coverImages)}
+          save={(image) => api.setFolderCover(path, image)}
+          defaultHint="First image"
+          onClose={() => setChoosingCover(false)}
+        />
       )}
     </section>
   );

@@ -5,7 +5,14 @@ import { createReadStream, existsSync } from 'node:fs';
 import { files } from '../db/schema.js';
 import type { LibraryContext } from '../library/browse.js';
 import type { LibraryEvents } from '../library/events.js';
-import { HASH_PATTERN, isPng, missingThumbnails, saveThumbnail, thumbnailPath } from '../library/thumbnails.js';
+import {
+  deleteThumbnail,
+  HASH_PATTERN,
+  isPng,
+  missingThumbnails,
+  saveThumbnail,
+  thumbnailPath,
+} from '../library/thumbnails.js';
 
 const MAX_THUMBNAIL_BYTES = 4 * 1024 * 1024;
 
@@ -26,7 +33,7 @@ export async function thumbnailRoutes(app: FastifyInstance, opts: LibraryContext
     if (!HASH_PATTERN.test(hash) || !existsSync(thumbnailPath(dataDir, hash))) {
       return reply.code(404).send({ error: 'Not found' });
     }
-    // Keyed by content hash, so a Thumbnail never changes.
+    // Its URL changes whenever the Thumbnail is replaced (see thumbnailUrl), so it can be cached forever.
     return reply
       .type('image/png')
       .header('cache-control', 'public, max-age=31536000, immutable')
@@ -42,6 +49,15 @@ export async function thumbnailRoutes(app: FastifyInstance, opts: LibraryContext
       return reply.code(400).send({ error: 'Expected an image/png body' });
     }
     await saveThumbnail(dataDir, hash, req.body);
+    events.emit({ type: 'thumbnail', hash });
+    return reply.code(204).send();
+  });
+
+  /** Drops a Thumbnail, such as a snapshot from the viewer, so the default view is rendered again. */
+  app.delete<{ Params: { hash: string } }>('/api/thumbnails/:hash', async (req, reply) => {
+    const { hash } = req.params;
+    if (!HASH_PATTERN.test(hash)) return reply.code(404).send({ error: 'Not found' });
+    await deleteThumbnail(dataDir, hash);
     events.emit({ type: 'thumbnail', hash });
     return reply.code(204).send();
   });

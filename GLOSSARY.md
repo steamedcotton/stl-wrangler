@@ -61,7 +61,7 @@ A picture the user took of a real-world print, attached to an Item.
 _Avoid_: Image, picture, gallery
 
 **Cover**:
-The image shown on an Item's card: a folder image, a Part thumbnail or a Print Photo.
+The image shown on an Item's or a folder's card: a folder image, a Thumbnail or a Print Photo.
 _Avoid_: Hero image, preview
 
 **Thumbnail**:

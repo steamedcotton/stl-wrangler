@@ -130,3 +130,15 @@ export const trash = sqliteTable('trash', {
   /** For a Part: its path inside the Model's folder. */
   partPath: text('part_path'),
 });
+
+/**
+ * The Cover a user chose for a plain folder's card: an image directly in it
+ * or one level down. Folders otherwise live only on disk; this follows a
+ * folder moved or renamed in the app, and is ignored once the image is gone.
+ */
+export const folderCovers = sqliteTable('folder_covers', {
+  /** Folder path, library-relative. */
+  path: text('path').primaryKey(),
+  /** The image, relative to the folder. */
+  image: text('image').notNull(),
+});
