@@ -1,0 +1,11 @@
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+**/.stl-wrangler
+.git
+.idea
+.claude
+.playwright-mcp
+.env
+docs
+*.md
