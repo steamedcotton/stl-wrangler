@@ -5,7 +5,9 @@ import type {
   ItemSummary,
   LibraryFile,
   ModelDetail,
+  ModelSuggestion,
   Part,
+  SetDetail,
   StlDetail,
   CoverChoice,
 } from '@stl-wrangler/shared';
@@ -16,12 +18,13 @@ import { DATA_DIR_NAME } from '../config.js';
 import type { Db } from '../db/client.js';
 import { files, items, itemTags, models, tags } from '../db/schema.js';
 import { chosenCover, chosenFolderCover, matchingImage } from './covers.js';
+import { presentModels, presentSets } from './models.js';
 import { isInside, parentOf, toAbsolute } from './paths.js';
 import { listPhotos, photoPreviewUrl } from './photos.js';
 import { thumbnailUrl } from './thumbnails.js';
 
-// Read side of the library for the browser: folder listings, Model and STL
-// details, Covers. Folders come from disk; everything else from the database.
+// Read side of the library for the browser: folder listings, Model Set, Model
+// and STL details, Covers. Folders come from disk; everything else from the database.
 
 export interface LibraryContext {
   db: Db;
@@ -112,8 +115,12 @@ function largest(parts: FileRow[]): FileRow | undefined {
   return [...parts].sort((a, b) => b.size - a.size || a.path.localeCompare(b.path))[0];
 }
 
-/** The URL of a chosen Cover. `parts` are the Model's present Parts (empty for an STL). */
-function coverUrlOf(ctx: LibraryContext, cover: CoverChoice, parts: FileRow[]): string | null {
+/** The URL of a chosen Cover. `parts` are the Model's present Parts (empty for an STL). Not for `model` choices. */
+function coverUrlOf(
+  ctx: LibraryContext,
+  cover: Exclude<CoverChoice, { kind: 'model' }>,
+  parts: FileRow[],
+): string | null {
   switch (cover.kind) {
     case 'photo':
       return photoPreviewUrl(ctx.db, cover.photoId);
@@ -126,13 +133,50 @@ function coverUrlOf(ctx: LibraryContext, cover: CoverChoice, parts: FileRow[]): 
 
 async function modelCover(ctx: LibraryContext, m: ModelRow, item: ItemRow, parts: FileRow[]) {
   const cover = await chosenCover(ctx, item, { kind: 'model', folder: m.path }, new Set(parts.map((p) => p.id)));
-  const chosenUrl = cover && coverUrlOf(ctx, cover, parts);
+  const chosenUrl = cover && cover.kind !== 'model' ? coverUrlOf(ctx, cover, parts) : null;
   if (chosenUrl) return { cover, coverUrl: chosenUrl };
   // Default: the first image in the folder, else the largest Part's Thumbnail.
   const [image] = await folderImages(ctx.libraryRoot, m.path, 2);
   return {
     cover,
     coverUrl: image !== undefined ? imageUrl(image) : thumbnailUrl(ctx.dataDir, largest(parts)?.hash ?? null),
+  };
+}
+
+/** Present STLs anywhere inside `folder`. */
+function presentFilesUnder(db: Db, folder: string): FileRow[] {
+  return db
+    .select()
+    .from(files)
+    .where(and(isNull(files.missingSince), under(folder)))
+    .all();
+}
+
+/** A Model Set's Cover: the chosen one, else the first image two levels deep, else the largest STL's Thumbnail. */
+async function setCover(ctx: LibraryContext, set: ModelRow, item: ItemRow, stls: FileRow[]) {
+  const cover = await chosenCover(ctx, item, { kind: 'set', folder: set.path }, new Set());
+  let chosenUrl: string | null = null;
+  if (cover?.kind === 'model') {
+    const inner = ctx.db.select().from(models).where(eq(models.id, cover.modelId)).get()!;
+    const innerItem = ctx.db.select().from(items).where(eq(items.modelId, inner.id)).get()!;
+    chosenUrl = (await modelCover(ctx, inner, innerItem, presentParts(ctx.db, inner.id))).coverUrl;
+  } else if (cover) {
+    chosenUrl = coverUrlOf(ctx, cover, stls);
+  }
+  if (chosenUrl) return { cover, coverUrl: chosenUrl };
+  const [image] = await folderImages(ctx.libraryRoot, set.path, 2);
+  return {
+    cover,
+    coverUrl: image !== undefined ? imageUrl(image) : thumbnailUrl(ctx.dataDir, largest(stls)?.hash ?? null),
+  };
+}
+
+/** Finds the present Model Set a path is in. Reads the Sets once. */
+function setFinder(db: Db) {
+  const sets = presentSets(db);
+  return (p: string) => {
+    const set = sets.find((s) => isInside(p, s.path));
+    return set ? { id: set.id, name: path.posix.basename(set.path), path: set.path } : null;
   };
 }
 
@@ -154,22 +198,43 @@ export async function modelSummaries(ctx: LibraryContext, rows: ModelRow[]): Pro
     itemRows.map((i) => i.id),
   );
 
+  const setOf = setFinder(ctx.db);
+  const allModels = rows.some((m) => m.kind === 'set') ? presentModels(ctx.db) : [];
+
   return Promise.all(
-    rows.map(async (m) => {
-      const parts = presentParts(ctx.db, m.id);
+    rows.map(async (m): Promise<ItemSummary> => {
       const item = itemByModel.get(m.id)!;
       const id = item.id;
-      const { coverUrl } = await modelCover(ctx, m, item, parts);
-      return {
+      const common = {
         id,
-        kind: 'model' as const,
         modelId: m.id,
         fileId: null,
         name: path.posix.basename(m.path),
         path: m.path,
+        tags: tagMap.get(id) ?? [],
+      };
+      if (m.kind === 'set') {
+        const stls = presentFilesUnder(ctx.db, m.path);
+        const { coverUrl } = await setCover(ctx, m, item, stls);
+        return {
+          ...common,
+          kind: 'set',
+          size: stls.reduce((sum, f) => sum + f.size, 0),
+          partCount: stls.length,
+          modelCount: allModels.filter((inner) => isInside(inner.path, m.path)).length,
+          inSet: null,
+          coverUrl,
+        };
+      }
+      const parts = presentParts(ctx.db, m.id);
+      const { coverUrl } = await modelCover(ctx, m, item, parts);
+      return {
+        ...common,
+        kind: 'model',
         size: parts.reduce((sum, p) => sum + p.size, 0),
         partCount: parts.length,
-        tags: tagMap.get(id) ?? [],
+        modelCount: 0,
+        inSet: setOf(m.path),
         coverUrl,
       };
     }),
@@ -199,7 +264,7 @@ async function stlCover(
   imageNames: (folder: string) => Promise<string[]>,
 ) {
   const cover = await chosenCover(ctx, item, { kind: 'stl', folder: parentOf(f.path) }, new Set());
-  const chosenUrl = cover && coverUrlOf(ctx, cover, []);
+  const chosenUrl = cover && cover.kind !== 'model' ? coverUrlOf(ctx, cover, []) : null;
   if (chosenUrl) return { cover, coverUrl: chosenUrl };
   // Default: an image with the same name beside it, else its Thumbnail.
   const match = matchingImage(f.path, await imageNames(parentOf(f.path)));
@@ -224,6 +289,7 @@ export async function stlSummaries(ctx: LibraryContext, rows: FileRow[]): Promis
     itemRows.map((i) => i.id),
   );
   const imageNames = imageNamesIn(ctx.libraryRoot);
+  const setOf = setFinder(ctx.db);
 
   const summaries = await Promise.all(
     rows.map(async (f): Promise<ItemSummary | null> => {
@@ -239,6 +305,8 @@ export async function stlSummaries(ctx: LibraryContext, rows: FileRow[]): Promis
         path: f.path,
         size: f.size,
         partCount: 1,
+        modelCount: 0,
+        inSet: setOf(f.path),
         tags: tagMap.get(item.id) ?? [],
         coverUrl,
       };
@@ -253,14 +321,9 @@ async function folderCoverUrl(ctx: LibraryContext, folder: string): Promise<stri
   return image === undefined ? null : imageUrl(image);
 }
 
-/** The present Model at or above `folder`, if any. */
+/** The present Model (not Model Set) at or above `folder`, if any. */
 function modelAtOrAbove(db: Db, folder: string): ModelRow | undefined {
-  return db
-    .select()
-    .from(models)
-    .where(isNull(models.missingSince))
-    .all()
-    .find((m) => m.path === folder || isInside(folder, m.path));
+  return presentModels(db).find((m) => m.path === folder || isInside(folder, m.path));
 }
 
 /** Subfolders and Items directly in `folder`. Null if it isn't a folder in the library. */
@@ -271,7 +334,18 @@ export async function listFolder(ctx: LibraryContext, folder: string): Promise<F
 
   const model = modelAtOrAbove(ctx.db, folder);
   if (model)
-    return { path: folder, modelId: model.id, folders: [], items: [], images: [], coverImages: [], cover: null };
+    return {
+      path: folder,
+      modelId: model.id,
+      setId: null,
+      setItemId: null,
+      inSet: setFinder(ctx.db)(folder),
+      folders: [],
+      items: [],
+      images: [],
+      coverImages: [],
+      cover: null,
+    };
 
   const subfolders = (await readdir(abs, { withFileTypes: true }))
     .filter((e) => e.isDirectory() && !e.name.startsWith('.'))
@@ -321,9 +395,14 @@ export async function listFolder(ctx: LibraryContext, folder: string): Promise<F
   const all = [...(await modelSummaries(ctx, modelsHere)), ...(await stlSummaries(ctx, stlsHere))];
   // The library root has no card, so no Cover.
   const coverImages = folder === '' ? [] : (await folderImages(ctx.libraryRoot, folder, 1)).map(toFolderImage);
+  const set = presentSets(ctx.db).find((s) => s.path === folder);
+  const setItem = set && ctx.db.select({ id: items.id }).from(items).where(eq(items.modelId, set.id)).get();
   return {
     path: folder,
     modelId: null,
+    setId: set?.id ?? null,
+    setItemId: setItem?.id ?? null,
+    inSet: setFinder(ctx.db)(folder),
     folders,
     items: all.sort((a, b) => byName(a.name, b.name)),
     images: (await folderImages(ctx.libraryRoot, folder, 0)).map(toFolderImage),
@@ -334,7 +413,7 @@ export async function listFolder(ctx: LibraryContext, folder: string): Promise<F
 
 export async function modelDetail(ctx: LibraryContext, modelId: number): Promise<ModelDetail | null> {
   const model = ctx.db.select().from(models).where(eq(models.id, modelId)).get();
-  if (!model || model.missingSince) return null;
+  if (!model || model.missingSince || model.kind !== 'model') return null;
 
   const [item] = await modelSummaries(ctx, [model]);
   const present = presentParts(ctx.db, model.id);
@@ -350,6 +429,56 @@ export async function modelDetail(ctx: LibraryContext, modelId: number): Promise
     .sort((a, b) => byName(a.partPath, b.partPath));
   const images = (await folderImages(ctx.libraryRoot, model.path, 3)).map(toFolderImage);
   return { item: item!, parts, images, photos: listPhotos(ctx.db, itemRow.id), cover };
+}
+
+/**
+ * Folders inside a Set worth marking as Models: the shallowest folders with
+ * loose STLs directly in them, so `Mirmidon A` (bases in it, weapons in
+ * `Kit I`) is suggested rather than `Kit I`. Folders containing a Model are
+ * left out, since a Model can't contain one.
+ */
+export function modelSuggestions(setPath: string, loose: FileRow[], modelPaths: string[]): ModelSuggestion[] {
+  const candidates = new Set(
+    loose
+      .map((f) => parentOf(f.path))
+      .filter((d) => d !== setPath && !modelPaths.some((m) => m === d || isInside(m, d))),
+  );
+  const shallowest = [...candidates].filter((d) => ![...candidates].some((o) => isInside(d, o)));
+  return shallowest
+    .map((d) => ({ path: d, stlCount: loose.filter((f) => isInside(f.path, d)).length }))
+    .sort((a, b) => byName(a.path, b.path));
+}
+
+export async function setDetail(ctx: LibraryContext, setId: number): Promise<SetDetail | null> {
+  const set = ctx.db.select().from(models).where(eq(models.id, setId)).get();
+  if (!set || set.missingSince || set.kind !== 'set') return null;
+  const [item] = await modelSummaries(ctx, [set]);
+  const itemRow = ctx.db.select().from(items).where(eq(items.modelId, set.id)).get()!;
+  const cover = await chosenCover(ctx, itemRow, { kind: 'set', folder: set.path }, new Set());
+
+  const inner = presentModels(ctx.db).filter((m) => isInside(m.path, set.path));
+  const loose = presentFilesUnder(ctx.db, set.path).filter((f) => f.modelId === null);
+  const insideModels = (await modelSummaries(ctx, inner))
+    .map((m) => ({
+      modelId: m.modelId!,
+      name: m.name,
+      setPath: m.path.slice(set.path.length + 1),
+      coverUrl: m.coverUrl,
+    }))
+    .sort((a, b) => byName(a.setPath, b.setPath));
+  return {
+    item: item!,
+    photos: listPhotos(ctx.db, itemRow.id),
+    images: (await folderImages(ctx.libraryRoot, set.path, 3)).map(toFolderImage),
+    models: insideModels,
+    looseStlCount: loose.length,
+    suggestions: modelSuggestions(
+      set.path,
+      loose,
+      inner.map((m) => m.path),
+    ),
+    cover,
+  };
 }
 
 /** A Standalone STL. Null for a Part (it's shown on its Model's page) or a Missing file. */

@@ -29,12 +29,12 @@ export interface DuplicateGroup {
   files: LibraryFile[];
 }
 
-/** A Model or a Standalone STL, as shown on a card. */
+/** A Model Set, a Model or a Standalone STL, as shown on a card. */
 export interface ItemSummary {
   /** The Item's id. */
   id: number;
-  kind: 'model' | 'stl';
-  /** Set when kind is 'model'. */
+  kind: 'set' | 'model' | 'stl';
+  /** Set when kind is 'model' or 'set' (a Set's id comes from the same sequence). */
   modelId: number | null;
   /** Set when kind is 'stl'. */
   fileId: number | null;
@@ -42,10 +42,14 @@ export interface ItemSummary {
   name: string;
   /** Library-relative path of the Model's folder or the STL. */
   path: string;
-  /** Total bytes: all present Parts for a Model. */
+  /** Total bytes: all present Parts for a Model, all STLs inside for a Set. */
   size: number;
-  /** Present Parts for a Model; 1 for an STL. */
+  /** Present Parts for a Model; STLs inside for a Set; 1 for an STL. */
   partCount: number;
+  /** For a Set: the Models inside it. 0 otherwise. */
+  modelCount: number;
+  /** The Model Set this Model or STL is in, if any. */
+  inSet: { id: number; name: string; path: string } | null;
   tags: string[];
   /** Null until there is something to show (e.g. the Thumbnail isn't rendered yet). */
   coverUrl: string | null;
@@ -69,6 +73,12 @@ export interface FolderListing {
    * their own page, so the listing is then empty.
    */
   modelId: number | null;
+  /** Set when `path` is a Model Set's own folder: its page shows the Set's header. */
+  setId: number | null;
+  /** That Set's Item id, which its Print Photos attach to. */
+  setItemId: number | null;
+  /** The Model Set this folder is somewhere inside, if any. Null for the Set's own folder. */
+  inSet: { id: number; name: string; path: string } | null;
   folders: FolderSummary[];
   items: ItemSummary[];
   /** Images directly in this folder. */
@@ -111,11 +121,15 @@ export interface PrintPhoto {
 }
 
 /**
- * A Cover the user chose. `part` is for Models only. `image` is an image in a
- * Model's folder, or in a Standalone STL's own folder; `path` is library-relative.
+ * A Cover the user chose. `part` is for Models only, `model` (a Model inside,
+ * shown by its Cover) for Model Sets only. `image` is an image in a Model's or
+ * Set's folder, or in a Standalone STL's own folder; `path` is library-relative.
  */
 export type CoverChoice =
-  { kind: 'photo'; photoId: number } | { kind: 'part'; fileId: number } | { kind: 'image'; path: string };
+  | { kind: 'photo'; photoId: number }
+  | { kind: 'part'; fileId: number }
+  | { kind: 'image'; path: string }
+  | { kind: 'model'; modelId: number };
 
 export interface ModelDetail {
   item: ItemSummary;
@@ -123,6 +137,36 @@ export interface ModelDetail {
   images: FolderImage[];
   photos: PrintPhoto[];
   /** The chosen Cover, or null for the default (first folder image, else the largest Part's Thumbnail). */
+  cover: CoverChoice | null;
+}
+
+/** A Model inside a Set, as offered for the Set's Cover. */
+export interface SetModel {
+  modelId: number;
+  name: string;
+  /** Path inside the Set's folder. */
+  setPath: string;
+  coverUrl: string | null;
+}
+
+/** A folder inside a Set suggested for marking as a Model. */
+export interface ModelSuggestion {
+  path: string;
+  /** STLs anywhere under it. */
+  stlCount: number;
+}
+
+export interface SetDetail {
+  item: ItemSummary;
+  photos: PrintPhoto[];
+  /** Images anywhere in the Set (a few levels deep), which it can use as its Cover. */
+  images: FolderImage[];
+  models: SetModel[];
+  /** STLs in the Set that aren't Parts of a Model. */
+  looseStlCount: number;
+  /** Folders with loose STLs that look like Models: the shallowest folders with STLs directly in them. */
+  suggestions: ModelSuggestion[];
+  /** The chosen Cover, or null for the default (first image two levels deep, else the largest STL's Thumbnail). */
   cover: CoverChoice | null;
 }
 
@@ -205,6 +249,11 @@ export interface MarkModelsRequest {
   preview?: boolean;
 }
 
+export interface MarkSetRequest {
+  folder: string;
+  preview?: boolean;
+}
+
 export interface UnmarkModelRequest {
   preview?: boolean;
 }
@@ -274,7 +323,7 @@ export interface CommitUploadResult {
 export interface TrashEntry {
   id: number;
   /** `folder` is a plain folder, with whatever STLs, Models and other files it held. */
-  kind: 'model' | 'stl' | 'part' | 'folder';
+  kind: 'set' | 'model' | 'stl' | 'part' | 'folder';
   name: string;
   /** Where it was, library-relative. */
   originalPath: string;

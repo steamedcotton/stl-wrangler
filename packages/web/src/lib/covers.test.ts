@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { folderCoverCandidates, sameChoice } from './covers';
+import { folderCoverCandidates, sameChoice, setCoverCandidates } from './covers';
 
 const image = (path: string) => ({ name: path.split('/').pop()!, path, url: `/api/images?path=${path}` });
 
@@ -10,6 +10,25 @@ describe('folderCoverCandidates', () => {
       ['Default', null],
       ['hill.png', 'terrain/hill.png'],
       ['walls/wall.jpg', 'terrain/walls/wall.jpg'],
+    ]);
+  });
+});
+
+describe('setCoverCandidates', () => {
+  it('offers images by their place in the Set, then its Models that have a Cover', () => {
+    const candidates = setCoverCandidates(
+      'tide',
+      [],
+      [image('tide/renders/all.png')],
+      [
+        { modelId: 1, name: 'Rider A', setPath: 'Riders/Rider A', coverUrl: '/rider.png' },
+        { modelId: 2, name: 'Bare', setPath: 'Bare', coverUrl: null },
+      ],
+    );
+    expect(candidates.map((c) => [c.label, c.choice])).toEqual([
+      ['Default', null],
+      ['renders/all.png', { kind: 'image', path: 'tide/renders/all.png' }],
+      ['Model: Riders/Rider A', { kind: 'model', modelId: 1 }],
     ]);
   });
 });

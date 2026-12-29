@@ -7,7 +7,7 @@ import type { Conn } from '../db/client.js';
 import { files, folderCovers, models, trash } from '../db/schema.js';
 import { isDataPath, type LibraryContext } from './browse.js';
 import { DomainError } from './errors.js';
-import { presentModels, reconcileMembership } from './models.js';
+import { presentModels, presentSets, reconcileMembership } from './models.js';
 import { isHidden, isInside, isNormalized, joinPath, parentOf, toAbsolute, toRelative } from './paths.js';
 import { clearOrphanPhotos } from './photos.js';
 import { pruneTags } from './tags.js';
@@ -26,6 +26,7 @@ export const MISSING_DAYS = 30;
 type FileRow = typeof files.$inferSelect;
 type ModelRow = typeof models.$inferSelect;
 type Target =
+  | { kind: 'set'; path: string; model: ModelRow }
   | { kind: 'model'; path: string; model: ModelRow }
   | { kind: 'stl'; path: string; file: FileRow }
   | { kind: 'part'; path: string; file: FileRow; model: ModelRow }
@@ -49,7 +50,7 @@ async function resolve(ctx: LibraryContext, p: string): Promise<Target> {
     .from(models)
     .where(and(eq(models.path, p), isNull(models.missingSince)))
     .get();
-  if (model) return { kind: 'model', path: p, model };
+  if (model) return { kind: model.kind, path: p, model };
   const file = conn
     .select()
     .from(files)
@@ -150,7 +151,7 @@ async function trashOne(ctx: LibraryContext, t: Target): Promise<void> {
         .where(or(eq(folderCovers.path, t.path), sql`instr(${folderCovers.path}, ${t.path + '/'}) = 1`))
         .run();
       // A Model's folder, and any Models inside a plain folder, go along.
-      if (t.kind === 'model' || t.kind === 'folder') {
+      if (t.kind === 'set' || t.kind === 'model' || t.kind === 'folder') {
         tx.update(models)
           .set({ ...gone, path: swapped(models.path, t.path, newPath), relinkPath: null })
           .where(and(isNull(models.missingSince), at(models.path, t.path)))
@@ -204,14 +205,30 @@ export async function restore(ctx: LibraryContext, trashId: number): Promise<{ p
   if (entry.kind === 'part' && owner && owner.missingSince === null && entry.partPath) {
     wanted = joinPath(owner.path, entry.partPath);
   }
-  const isFolder = entry.kind === 'model' || entry.kind === 'folder';
-  const holdsModels =
-    ctx.db.select({ id: models.id }).from(models).where(eq(models.trashId, trashId)).get() !== undefined;
-  if (holdsModels) {
+  const isFolder = entry.kind === 'set' || entry.kind === 'model' || entry.kind === 'folder';
+  const kinds = new Set(
+    ctx.db
+      .select({ kind: models.kind })
+      .from(models)
+      .where(eq(models.trashId, trashId))
+      .all()
+      .map((r) => r.kind),
+  );
+  const name = path.posix.basename(wanted);
+  if (kinds.size > 0) {
     const around = presentModels(ctx.db).find((m) => isInside(wanted, m.path));
     if (around) {
+      const what = kinds.has('set') ? 'Model Sets' : 'Models';
       throw new DomainError(
-        `${path.posix.basename(wanted)} can’t go back inside the Model ${path.posix.basename(around.path)}: Models can’t contain Models. Unmark or move ${path.posix.basename(around.path)} first.`,
+        `${name} can’t go back inside the Model ${path.posix.basename(around.path)}: Models can’t contain ${what}. Unmark or move ${path.posix.basename(around.path)} first.`,
+      );
+    }
+  }
+  if (kinds.has('set')) {
+    const around = presentSets(ctx.db).find((x) => isInside(wanted, x.path));
+    if (around) {
+      throw new DomainError(
+        `${name} can’t go back inside the Model Set ${path.posix.basename(around.path)}: Model Sets can’t contain Model Sets. Unmark or move ${path.posix.basename(around.path)} first.`,
       );
     }
   }

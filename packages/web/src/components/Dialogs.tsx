@@ -140,8 +140,8 @@ function FolderPicker({
   const alreadyHere = moving.every((m) => parentOf(m) === folder);
   const crumbs = folder === '' ? [] : folder.split('/');
   const destinations = [
-    ...(data?.folders ?? []).map((f) => ({ path: f.path, name: f.name, model: false })),
-    ...(data?.items ?? []).filter((i) => i.kind === 'model').map((i) => ({ path: i.path, name: i.name, model: true })),
+    ...(data?.folders ?? []).map((f) => ({ path: f.path, name: f.name, kind: 'folder' as const })),
+    ...(data?.items ?? []).filter((i) => i.kind !== 'stl').map((i) => ({ path: i.path, name: i.name, kind: i.kind })),
   ].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 
   const createHere = async () => {
@@ -180,7 +180,8 @@ function FolderPicker({
           {destinations.map((d) => (
             <li key={d.path}>
               <button type="button" disabled={blocked(d.path)} onClick={() => setFolder(d.path)}>
-                {d.model && <span className="badge">Model</span>}
+                {d.kind === 'model' && <span className="badge">Model</span>}
+                {d.kind === 'set' && <span className="badge set">Model Set</span>}
                 {d.name}
               </button>
             </li>

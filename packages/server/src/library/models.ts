@@ -6,8 +6,11 @@ import { files, folderCovers, items, itemTags, models, photos } from '../db/sche
 import { DomainError } from './errors.js';
 import { isInside, toAbsolute } from './paths.js';
 
-// Rules for Models, Parts and Items (see GLOSSARY.md and docs/plan.md):
+// Rules for Models, Model Sets, Parts and Items (see GLOSSARY.md and docs/plan.md):
 // - A folder is a Model only when the user marks it. Models never nest.
+// - A Model Set is a marked folder too (a `models` row with kind 'set'). It may
+//   hold Models and STLs at any depth, but never sits inside a Model or a Set.
+//   Nothing records what's in a Set: that follows from paths.
 // - Every STL under a Model's folder is a Part. Parts have no Item; the Model does.
 // - A Standalone STL that becomes a Part gives its tags and photos to the Model.
 //   A Part that becomes Standalone starts with no tags.
@@ -15,8 +18,27 @@ import { isInside, toAbsolute } from './paths.js';
 type FileRow = typeof files.$inferSelect;
 type ModelRow = typeof models.$inferSelect;
 
+/** Present Models (not Model Sets). */
 export function presentModels(conn: Conn): ModelRow[] {
-  return conn.select().from(models).where(isNull(models.missingSince)).all();
+  return conn
+    .select()
+    .from(models)
+    .where(and(isNull(models.missingSince), eq(models.kind, 'model')))
+    .all();
+}
+
+/** Present Model Sets. */
+export function presentSets(conn: Conn): ModelRow[] {
+  return conn
+    .select()
+    .from(models)
+    .where(and(isNull(models.missingSince), eq(models.kind, 'set')))
+    .all();
+}
+
+/** The present Model Set at or above `relPath`, if any. Sets don't nest, so there is at most one. */
+export function containingSet(conn: Conn, relPath: string): ModelRow | undefined {
+  return presentSets(conn).find((s) => s.path === relPath || isInside(relPath, s.path));
 }
 
 /** The present Model whose folder contains `relPath`, if any. Models don't nest, so there is at most one. */
@@ -114,7 +136,7 @@ export function reconcileMembership(conn: Conn, file: FileRow): void {
 
 /** Checks that `folder` is a normalized, library-relative folder path other than the root. */
 function assertFolderPath(folder: string): void {
-  if (folder === '' || folder === '.') throw new DomainError('The library root cannot be a Model');
+  if (folder === '' || folder === '.') throw new DomainError('The library root cannot be a Model or a Model Set');
   if (path.posix.normalize(folder) !== folder || folder.startsWith('/') || folder.endsWith('/')) {
     throw new DomainError(`Not a normalized library path: ${folder}`);
   }
@@ -130,6 +152,10 @@ export function markModel(conn: Conn, libraryRoot: string, folder: string): Mode
       if (m.path === folder) throw new DomainError(`Already a Model: ${folder}`);
       if (isInside(folder, m.path)) throw new DomainError(`${folder} is inside the Model ${m.path}`);
       if (isInside(m.path, folder)) throw new DomainError(`${folder} contains the Model ${m.path}`);
+    }
+    for (const set of presentSets(tx)) {
+      if (set.path === folder) throw new DomainError(`${folder} is a Model Set: unmark it first`);
+      if (isInside(set.path, folder)) throw new DomainError(`${folder} contains the Model Set ${set.path}`);
     }
     const stls = filesUnder(tx, folder).filter((f) => f.missingSince === null);
     if (stls.length === 0) throw new DomainError(`${folder} has no STLs`);
@@ -158,7 +184,7 @@ export function markModel(conn: Conn, libraryRoot: string, folder: string): Mode
 export function unmarkModel(conn: Conn, modelId: number): void {
   conn.transaction((tx) => {
     const model = tx.select().from(models).where(eq(models.id, modelId)).get();
-    if (!model) throw new DomainError(`No Model with id ${modelId}`);
+    if (!model || model.kind !== 'model') throw new DomainError(`No Model with id ${modelId}`);
     if (model.missingSince) throw new DomainError(`The Model ${model.path} is Missing`);
 
     const parts = tx.select().from(files).where(eq(files.modelId, modelId)).all();
@@ -230,6 +256,15 @@ export function noteMovedPart(conn: Conn, modelId: number, oldPath: string, newP
 function canMoveModelTo(conn: Conn, libraryRoot: string, folder: string): boolean {
   if (conn.select({ id: models.id }).from(models).where(eq(models.path, folder)).get()) return false;
   if (presentModels(conn).some((m) => isInside(folder, m.path) || isInside(m.path, folder))) return false;
+  if (presentSets(conn).some((s) => isInside(s.path, folder))) return false;
+  return isDirectory(libraryRoot, folder);
+}
+
+/** Whether a Model Set may be at `folder`: nothing marked there, and no Model or Set around or inside it. */
+function canPlaceSetAt(conn: Conn, libraryRoot: string, folder: string): boolean {
+  if (conn.select({ id: models.id }).from(models).where(eq(models.path, folder)).get()) return false;
+  if (presentModels(conn).some((m) => isInside(folder, m.path))) return false;
+  if (presentSets(conn).some((s) => isInside(folder, s.path) || isInside(s.path, folder))) return false;
   return isDirectory(libraryRoot, folder);
 }
 
@@ -244,7 +279,7 @@ export function settleModels(db: Db, libraryRoot: string): void {
     const missing = tx
       .select()
       .from(models)
-      .where(and(isNotNull(models.missingSince), isNull(models.trashId)))
+      .where(and(isNotNull(models.missingSince), isNull(models.trashId), eq(models.kind, 'model')))
       .all();
     for (const model of missing) {
       const present = tx
@@ -275,5 +310,102 @@ export function settleModels(db: Db, libraryRoot: string): void {
         reconcileMembership(tx, { ...f, modelId: null });
       }
     }
+
+    // A Missing Set follows where the STLs inside it were re-linked (see noteMovedInSet).
+    const missingSets = tx
+      .select()
+      .from(models)
+      .where(and(isNotNull(models.missingSince), isNull(models.trashId), eq(models.kind, 'set')))
+      .all();
+    for (const set of missingSets) {
+      const target = set.relinkPath;
+      if (target === null) continue;
+      if (canPlaceSetAt(tx, libraryRoot, target)) {
+        tx.update(models)
+          .set({ path: target, missingSince: null, relinkPath: null })
+          .where(eq(models.id, set.id))
+          .run();
+      } else {
+        tx.update(models).set({ relinkPath: null }).where(eq(models.id, set.id)).run();
+      }
+    }
+  });
+}
+
+/**
+ * An STL was re-linked from `oldPath` to `newPath`. If it was inside a Missing
+ * Model Set and kept its position inside the Set's folder, note the folder
+ * that implies, as `noteMovedPart` does for Models.
+ */
+export function noteMovedInSet(conn: Conn, oldPath: string, newPath: string): void {
+  const sets = conn
+    .select()
+    .from(models)
+    .where(and(eq(models.kind, 'set'), isNotNull(models.missingSince), isNull(models.trashId)))
+    .all();
+  const set = sets.find((s) => isInside(oldPath, s.path));
+  if (!set || set.relinkPath !== null) return;
+  const rel = oldPath.slice(set.path.length + 1);
+  if (!newPath.endsWith('/' + rel)) return;
+  conn
+    .update(models)
+    .set({ relinkPath: newPath.slice(0, -rel.length - 1) })
+    .where(eq(models.id, set.id))
+    .run();
+}
+
+/** Marks `folder` as a Model Set. Models and STLs inside it stay as they are. */
+export function markSet(conn: Conn, libraryRoot: string, folder: string): ModelRow {
+  assertFolderPath(folder);
+  if (!isDirectory(libraryRoot, folder)) throw new DomainError(`Not a folder: ${folder}`);
+  return conn.transaction((tx) => {
+    const marked = tx
+      .select()
+      .from(models)
+      .where(and(eq(models.path, folder), isNull(models.missingSince)))
+      .get();
+    if (marked) {
+      throw new DomainError(
+        marked.kind === 'set' ? `Already a Model Set: ${folder}` : `${folder} is a Model: unmark it first`,
+      );
+    }
+    const model = presentModels(tx).find((m) => isInside(folder, m.path));
+    if (model) throw new DomainError(`${folder} is inside the Model ${model.path}`);
+    for (const s of presentSets(tx)) {
+      if (isInside(folder, s.path)) throw new DomainError(`${folder} is inside the Model Set ${s.path}`);
+      if (isInside(s.path, folder)) throw new DomainError(`${folder} contains the Model Set ${s.path}`);
+    }
+    if (filesUnder(tx, folder).every((f) => f.missingSince !== null)) throw new DomainError(`${folder} has no STLs`);
+
+    const set = tx.insert(models).values({ path: folder, kind: 'set' }).returning().get();
+    const chosen = tx.select().from(folderCovers).where(eq(folderCovers.path, folder)).get();
+    tx.insert(items)
+      .values({ modelId: set.id, coverImage: chosen?.image ?? null })
+      .run();
+    if (chosen) tx.delete(folderCovers).where(eq(folderCovers.path, folder)).run();
+    return set;
+  });
+}
+
+/**
+ * Turns a Model Set back into a plain folder. Its own tags, Print Photos and
+ * chosen Cover are deleted (the photo files are cleared later by
+ * clearOrphanPhotos); a chosen image the folder's card can show goes back to
+ * the folder. Models and STLs inside are untouched.
+ */
+export function unmarkSet(conn: Conn, setId: number): void {
+  conn.transaction((tx) => {
+    const set = tx.select().from(models).where(eq(models.id, setId)).get();
+    if (!set || set.kind !== 'set') throw new DomainError(`No Model Set with id ${setId}`);
+    if (set.missingSince) throw new DomainError(`The Model Set ${set.path} is Missing`);
+    const item = tx.select().from(items).where(eq(items.modelId, setId)).get();
+    if (item?.coverImage != null && item.coverImage.split('/').length <= 2) {
+      tx.insert(folderCovers)
+        .values({ path: set.path, image: item.coverImage })
+        .onConflictDoUpdate({ target: folderCovers.path, set: { image: item.coverImage } })
+        .run();
+    }
+    // Cascades to the Set's Item, its tags and its photo records.
+    tx.delete(models).where(eq(models.id, setId)).run();
   });
 }

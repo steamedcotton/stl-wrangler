@@ -14,11 +14,15 @@ import { isHidden, isInside, isNormalized, parentOf, toAbsolute } from './paths.
 
 type ItemRow = typeof items.$inferSelect;
 
-type CoverFields = Pick<ItemRow, 'coverPhotoId' | 'coverFileId' | 'coverImage'>;
-const NONE: CoverFields = { coverPhotoId: null, coverFileId: null, coverImage: null };
+type CoverFields = Pick<ItemRow, 'coverPhotoId' | 'coverFileId' | 'coverImage' | 'coverModelId'>;
+const NONE: CoverFields = { coverPhotoId: null, coverFileId: null, coverImage: null, coverModelId: null };
 
-/** Where an Item's images live: a Model's folder (any depth), or a Standalone STL's own folder (directly). */
-export type CoverOwner = { kind: 'model'; folder: string } | { kind: 'stl'; folder: string };
+/**
+ * Where an Item's images live: a Model's or Set's folder (any depth), or a
+ * Standalone STL's own folder (directly).
+ */
+export type CoverOwner =
+  { kind: 'model'; folder: string } | { kind: 'set'; folder: string } | { kind: 'stl'; folder: string };
 
 async function isFile(abs: string): Promise<boolean> {
   return (await stat(abs).catch(() => null))?.isFile() ?? false;
@@ -27,7 +31,7 @@ async function isFile(abs: string): Promise<boolean> {
 /** True if library path `p` is an image `owner` may use. Doesn't check the disk. */
 function imageBelongs(p: string, owner: CoverOwner): boolean {
   if (!isNormalized(p) || isHidden(p) || !isImage(p)) return false;
-  return owner.kind === 'model' ? isInside(p, owner.folder) : parentOf(p) === owner.folder;
+  return owner.kind === 'stl' ? parentOf(p) === owner.folder : isInside(p, owner.folder);
 }
 
 const joinTo = (folder: string, rel: string) => (folder === '' ? rel : path.posix.join(folder, rel));
@@ -50,8 +54,17 @@ export async function setCover(ctx: LibraryContext, itemId: number, cover: Cover
       .get();
     if (!photo) throw new DomainError('That photo isn’t one of this Item’s Print Photos');
     fields = { ...NONE, coverPhotoId: photo.id };
+  } else if (cover.kind === 'model') {
+    if (model?.kind !== 'set') throw new DomainError('Only a Model Set can use one of its Models as its Cover');
+    const inner = ctx.db
+      .select()
+      .from(models)
+      .where(and(eq(models.id, cover.modelId), eq(models.kind, 'model'), isNull(models.missingSince)))
+      .get();
+    if (!inner || !isInside(inner.path, model.path)) throw new DomainError('That Model isn’t in this Model Set');
+    fields = { ...NONE, coverModelId: inner.id };
   } else if (cover.kind === 'part') {
-    if (!model) throw new DomainError('Only a Model can use one of its Parts as its Cover');
+    if (model?.kind !== 'model') throw new DomainError('Only a Model can use one of its Parts as its Cover');
     const part = ctx.db
       .select()
       .from(files)
@@ -61,14 +74,14 @@ export async function setCover(ctx: LibraryContext, itemId: number, cover: Cover
     fields = { ...NONE, coverFileId: part.id };
   } else {
     const owner: CoverOwner | undefined = model
-      ? { kind: 'model', folder: model.path }
+      ? { kind: model.kind, folder: model.path }
       : file && { kind: 'stl', folder: parentOf(file.path) };
     if (!owner) throw new DomainError(`No Item with id ${itemId}`);
     if (!imageBelongs(cover.path, owner)) {
       throw new DomainError(
-        owner.kind === 'model'
-          ? 'That isn’t an image in this Model’s folder'
-          : 'That isn’t an image in this STL’s folder',
+        owner.kind === 'stl'
+          ? 'That isn’t an image in this STL’s folder'
+          : `That isn’t an image in this ${owner.kind === 'set' ? 'Model Set' : 'Model'}’s folder`,
       );
     }
     if (!(await isFile(toAbsolute(ctx.libraryRoot, cover.path)))) throw new DomainError(`No image at ${cover.path}`);
@@ -85,6 +98,14 @@ export async function chosenCover(
   partIds: Set<number>,
 ): Promise<CoverChoice | null> {
   if (item.coverPhotoId !== null) return { kind: 'photo', photoId: item.coverPhotoId };
+  if (item.coverModelId !== null) {
+    if (owner.kind !== 'set') return null;
+    const inner = ctx.db.select().from(models).where(eq(models.id, item.coverModelId)).get();
+    // A Model that left the Set, or is Missing, no longer applies.
+    return inner && inner.missingSince === null && isInside(inner.path, owner.folder)
+      ? { kind: 'model', modelId: inner.id }
+      : null;
+  }
   if (item.coverFileId !== null) {
     return owner.kind === 'model' && partIds.has(item.coverFileId) ? { kind: 'part', fileId: item.coverFileId } : null;
   }

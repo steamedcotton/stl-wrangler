@@ -6,9 +6,16 @@ import { check, index, integer, primaryKey, sqliteTable, text, type AnySQLiteCol
 // metadata follows a file when it moves (see `hash` and `missingSince`).
 // Vocabulary (Model, Part, Item, Missing, ...) is defined in GLOSSARY.md.
 
-/** A folder the user marked as one printable thing. Its STLs are its Parts. */
+/**
+ * A folder the user marked: a Model (one printable thing; its STLs are its
+ * Parts) or a Model Set (a group of Models and STLs released together; what's
+ * inside is decided by location, so nothing points back at it).
+ */
 export const models = sqliteTable('models', {
   id: integer('id').primaryKey({ autoIncrement: true }),
+  kind: text('kind', { enum: ['model', 'set'] })
+    .notNull()
+    .default('model'),
   /** Folder path relative to the library root, forward slashes, no trailing slash. */
   path: text('path').notNull().unique(),
   /** Set when the folder disappears from disk. Kept so the Model can be re-linked. */
@@ -69,8 +76,10 @@ export const items = sqliteTable(
     coverPhotoId: integer('cover_photo_id').references((): AnySQLiteColumn => photos.id, { onDelete: 'set null' }),
     /** A Part of this Model, shown by its Thumbnail. */
     coverFileId: integer('cover_file_id').references((): AnySQLiteColumn => files.id, { onDelete: 'set null' }),
-    /** An image in this Model's folder, relative to the folder. */
+    /** An image in this Model's or Set's folder, relative to the folder. */
     coverImage: text('cover_image'),
+    /** For a Model Set: one of its Models, shown by that Model's Cover. */
+    coverModelId: integer('cover_model_id').references((): AnySQLiteColumn => models.id, { onDelete: 'set null' }),
   },
   // At most one cover column is set: enforced by triggers in 0003_prints.sql
   // (SQLite can't add a CHECK without rebuilding the table, and rebuilding
@@ -113,13 +122,14 @@ export const photos = sqliteTable('photos', {
 });
 
 /**
- * Something deleted in the app: a Model, a Standalone STL or a Part. It sits
+ * Something deleted in the app: a Model Set, a Model, a Standalone STL, a
+ * Part or a plain folder. It sits
  * in `<dataDir>/trash/<storedName>/` until restored or cleaned up. Its file
  * and Model records point here (trash_id) and keep their tags and photos.
  */
 export const trash = sqliteTable('trash', {
   id: integer('id').primaryKey({ autoIncrement: true }),
-  kind: text('kind', { enum: ['model', 'stl', 'part', 'folder'] }).notNull(),
+  kind: text('kind', { enum: ['set', 'model', 'stl', 'part', 'folder'] }).notNull(),
   /** Where it was, library-relative. */
   originalPath: text('original_path').notNull(),
   /** Folder name inside `<dataDir>/trash/`. */

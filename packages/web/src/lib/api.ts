@@ -11,6 +11,7 @@ import type {
   ModelDetail,
   OperationResult,
   SearchResponse,
+  SetDetail,
   SetFolderCoverRequest,
   StagedUpload,
   StlDetail,
@@ -78,6 +79,7 @@ export const api = {
   items: (query: string, limit: number) =>
     getJson<SearchResponse>(`/api/items?q=${encodeURIComponent(query)}&limit=${limit}`),
   stl: (id: number) => getJson<StlDetail>(`/api/stls/${id}`),
+  set: (id: number) => getJson<SetDetail>(`/api/sets/${id}`),
   fileContentUrl: (id: number) => `/api/files/${id}/content`,
   missingThumbnails: (prefer: string) =>
     getJson<ThumbnailJob[]>(`/api/thumbnails/missing?prefer=${encodeURIComponent(prefer)}`),
@@ -88,6 +90,8 @@ export const api = {
     postJson<OperationResult>('/api/rename', { path, name, preview }),
   markModels: (folders: string[], preview: boolean) => postJson<OperationResult>('/api/models', { folders, preview }),
   unmarkModel: (id: number, preview: boolean) => postJson<OperationResult>(`/api/models/${id}/unmark`, { preview }),
+  markSet: (folder: string, preview: boolean) => postJson<OperationResult>('/api/sets', { folder, preview }),
+  unmarkSet: (id: number, preview: boolean) => postJson<OperationResult>(`/api/sets/${id}/unmark`, { preview }),
   stageUpload,
   commitUpload: (id: string, body: CommitUploadRequest) =>
     postJson<CommitUploadResult>(`/api/uploads/${id}/commit`, body),

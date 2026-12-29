@@ -1,9 +1,17 @@
-import type { FolderListing, ModelDetail, SearchResponse, StlDetail } from '@stl-wrangler/shared';
+import type { FolderListing, ModelDetail, SearchResponse, SetDetail, StlDetail } from '@stl-wrangler/shared';
 import type { FastifyInstance } from 'fastify';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
-import { isDataPath, isImage, listFolder, modelDetail, stlDetail, type LibraryContext } from '../library/browse.js';
+import {
+  isDataPath,
+  isImage,
+  listFolder,
+  modelDetail,
+  setDetail,
+  stlDetail,
+  type LibraryContext,
+} from '../library/browse.js';
 import { toAbsolute } from '../library/paths.js';
 import { searchItems } from '../library/search.js';
 
@@ -23,6 +31,11 @@ export async function browseRoutes(app: FastifyInstance, ctx: LibraryContext) {
 
   app.get<{ Params: { id: string } }>('/api/models/:id', async (req, reply): Promise<ModelDetail> => {
     const detail = await modelDetail(ctx, Number(req.params.id));
+    return detail ?? reply.code(404).send({ error: 'Not found' });
+  });
+
+  app.get<{ Params: { id: string } }>('/api/sets/:id', async (req, reply): Promise<SetDetail> => {
+    const detail = await setDetail(ctx, Number(req.params.id));
     return detail ?? reply.code(404).send({ error: 'Not found' });
   });
 

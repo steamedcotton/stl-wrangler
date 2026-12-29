@@ -43,6 +43,13 @@
       "when": 1798412766298,
       "tag": "0005_folder_covers",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798474465140,
+      "tag": "0006_model_sets",
+      "breakpoints": true
     }
   ]
 }

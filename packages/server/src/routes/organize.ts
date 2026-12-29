@@ -2,6 +2,7 @@ import type {
   CreateFolderRequest,
   CreateFolderResult,
   MarkModelsRequest,
+  MarkSetRequest,
   MoveRequest,
   OperationResult,
   RenameRequest,
@@ -10,7 +11,8 @@ import type {
 import type { FastifyInstance } from 'fastify';
 import type { LibraryContext } from '../library/browse.js';
 import type { LibraryEvents } from '../library/events.js';
-import { createFolder, markModels, moveInto, renamePath, unmark } from '../library/organize.js';
+import { createFolder, markModels, markSetOp, moveInto, renamePath, unmark, unmarkSetOp } from '../library/organize.js';
+import { clearOrphanPhotos } from '../library/photos.js';
 
 const text = { type: 'string', maxLength: 4096 } as const;
 const preview = { type: 'boolean' } as const;
@@ -75,6 +77,28 @@ export async function organizeRoutes(app: FastifyInstance, opts: LibraryContext 
     { schema: body([], { preview }) },
     async (req): Promise<OperationResult> => {
       const warnings = unmark(ctx, Number(req.params.id), { preview: req.body.preview });
+      changed(req.body.preview);
+      return { warnings };
+    },
+  );
+
+  app.post<{ Body: MarkSetRequest }>(
+    '/api/sets',
+    { schema: body(['folder'], { folder: text, preview }) },
+    async (req): Promise<OperationResult> => {
+      const warnings = markSetOp(ctx, req.body.folder, { preview: req.body.preview });
+      changed(req.body.preview);
+      return { warnings };
+    },
+  );
+
+  app.post<{ Params: { id: string }; Body: UnmarkModelRequest }>(
+    '/api/sets/:id/unmark',
+    { schema: body([], { preview }) },
+    async (req): Promise<OperationResult> => {
+      const warnings = unmarkSetOp(ctx, Number(req.params.id), { preview: req.body.preview });
+      // The Set's Print Photos are gone from the database; remove their files.
+      if (!req.body.preview) await clearOrphanPhotos(ctx.db, ctx.dataDir);
       changed(req.body.preview);
       return { warnings };
     },

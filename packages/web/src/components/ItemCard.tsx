@@ -4,9 +4,28 @@ import { TagList } from './TagList';
 import { routeHref } from '../lib/route';
 
 function itemHref(item: ItemSummary): string {
-  return item.kind === 'model'
-    ? routeHref({ view: 'model', id: item.modelId!, partId: null })
-    : routeHref({ view: 'stl', id: item.fileId! });
+  switch (item.kind) {
+    case 'set':
+      // A Set's page is its folder, with the Set's header.
+      return routeHref({ view: 'folder', path: item.path });
+    case 'model':
+      return routeHref({ view: 'model', id: item.modelId!, partId: null });
+    case 'stl':
+      return routeHref({ view: 'stl', id: item.fileId! });
+  }
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+function metaOf(item: ItemSummary): string {
+  switch (item.kind) {
+    case 'set':
+      return `${plural(item.modelCount, 'Model')} · ${plural(item.partCount, 'STL')} · ${formatBytes(item.size)}`;
+    case 'model':
+      return `${plural(item.partCount, 'part')} · ${formatBytes(item.size)}`;
+    case 'stl':
+      return formatBytes(item.size);
+  }
 }
 
 export function Cover({ url, alt }: { url: string | null; alt: string }) {
@@ -17,21 +36,34 @@ export function Cover({ url, alt }: { url: string | null; alt: string }) {
   );
 }
 
-/** `matchedParts`: Parts whose names matched a search, shown under the name. */
-export function ItemCard({ item, matchedParts = [] }: { item: ItemSummary; matchedParts?: string[] }) {
-  const meta =
-    item.kind === 'model'
-      ? `${item.partCount} ${item.partCount === 1 ? 'part' : 'parts'} · ${formatBytes(item.size)}`
-      : formatBytes(item.size);
+/**
+ * `matchedParts`: Parts whose names matched a search, shown under the name.
+ * `showSet`: say which Model Set the Item is in (off inside the Set's own folders).
+ */
+export function ItemCard({
+  item,
+  matchedParts = [],
+  showSet = false,
+}: {
+  item: ItemSummary;
+  matchedParts?: string[];
+  showSet?: boolean;
+}) {
   return (
     <a className="card" href={itemHref(item)}>
       <Cover url={item.coverUrl} alt="" />
       <div className="card-body">
         <div className="card-title" title={item.name}>
           {item.kind === 'model' && <span className="badge">Model</span>}
+          {item.kind === 'set' && <span className="badge set">Model Set</span>}
           {item.name}
         </div>
-        <div className="card-meta">{meta}</div>
+        <div className="card-meta">{metaOf(item)}</div>
+        {showSet && item.inSet && (
+          <div className="card-hint" title={item.inSet.path}>
+            in {item.inSet.name}
+          </div>
+        )}
         {matchedParts.length > 0 && (
           <div className="card-hint" title={matchedParts.join('\n')}>
             matched: {matchedParts[0]}

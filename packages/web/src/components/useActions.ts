@@ -121,6 +121,29 @@ export function useActions() {
         }
       },
 
+      markSet(folder: string): Promise<boolean> {
+        return perform(dialogs, refresh, {
+          title: `Mark ${baseName(folder)} as a Model Set`,
+          confirmLabel: 'Mark',
+          run: (preview) => api.markSet(folder, preview),
+        });
+      },
+
+      async unmarkSet(id: number, name: string): Promise<boolean> {
+        // Always asks: the server's warnings say what the folder becomes and what is lost.
+        try {
+          const { warnings } = await api.unmarkSet(id, true);
+          const ok = await dialogs.confirm({ title: `Unmark ${name}`, warnings, confirmLabel: 'Unmark' });
+          if (!ok) return false;
+          await api.unmarkSet(id, false);
+          refresh();
+          return true;
+        } catch (err) {
+          await dialogs.error(message(err));
+          return false;
+        }
+      },
+
       async unmarkModel(id: number, name: string): Promise<boolean> {
         // Unmarking always asks: it changes what the folder is.
         const op: Operation = {

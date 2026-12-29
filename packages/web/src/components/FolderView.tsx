@@ -11,13 +11,15 @@ import { CoverPicker } from './CoverPicker';
 import { FolderImages } from './FolderImages';
 import { FolderCard, ItemCard } from './ItemCard';
 import { Selectable } from './Selectable';
+import { SetFrame } from './SetFrame';
 import { useUploader } from './Uploader';
 import { useActions } from './useActions';
+import { usePhotoAdder } from './usePhotoAdder';
 
 interface Entry {
   path: string;
   name: string;
-  kind: 'folder' | 'model' | 'stl';
+  kind: 'folder' | 'set' | 'model' | 'stl';
   modelId: number | null;
   /** Set for Models and STLs; folders aren't Items. */
   item?: ItemSummary;
@@ -27,7 +29,13 @@ export function FolderView({ path, version }: { path: string; version: number })
   const { data, error } = useFetch(`folder:${path}`, version, () => api.listFolder(path));
   const actions = useActions();
   const [choosingCover, setChoosingCover] = useState(false);
-  const uploader = useUploader(path, { allowNewModel: true });
+  // Dropping only images on a Model Set's page adds Print Photos to the Set.
+  const setItemId = data?.setItemId ?? undefined;
+  const photoAdder = usePhotoAdder(setItemId);
+  const uploader = useUploader(path, {
+    allowNewModel: true,
+    onImages: setItemId === undefined ? undefined : photoAdder.add,
+  });
   useThumbnailFocus(path);
 
   // A Model's folder (or one inside it) is shown on the Model's page.
@@ -63,11 +71,13 @@ export function FolderView({ path, version }: { path: string; version: number })
   const allFolders = selecting && chosen.every((e) => e.kind === 'folder');
   const chosenItems = chosen.flatMap((e) => (e.item ? [e.item] : []));
   const allItems = selecting && chosenItems.length === chosen.length;
+  const setId = data?.setId ?? null;
+  // Sets don't nest, so nothing in a Set is offered as one. The server checks the rest.
+  const inSet = data != null && data.inSet !== null;
+  const holdsSet = data?.items.some((i) => i.kind === 'set') ?? false;
 
-  return (
-    <section className="page">
-      {uploader.ui}
-      <Breadcrumbs folder={path} />
+  const body = (
+    <>
       <div className="toolbar">
         <button type="button" onClick={() => void actions.newFolder(path)}>
           New folder
@@ -86,12 +96,17 @@ export function FolderView({ path, version }: { path: string; version: number })
             Rename folder
           </button>
         )}
-        {path !== '' && (
+        {path !== '' && data && setId === null && (
           <button type="button" onClick={() => void actions.markModels([path])}>
             Mark this folder as a Model
           </button>
         )}
-        {path !== '' && data && data.coverImages.length > 0 && (
+        {path !== '' && data && setId === null && !inSet && !holdsSet && (
+          <button type="button" onClick={() => void actions.markSet(path)}>
+            Mark this folder as a Model Set
+          </button>
+        )}
+        {path !== '' && setId === null && data && data.coverImages.length > 0 && (
           <button type="button" onClick={() => setChoosingCover(true)}>
             Choose cover…
           </button>
@@ -125,6 +140,16 @@ export function FolderView({ path, version }: { path: string; version: number })
           {allFolders && (
             <button type="button" onClick={() => void actions.markModels(chosen.map((e) => e.path)).then(done)}>
               {chosen.length === 1 ? 'Mark as Model' : 'Mark as Models'}
+            </button>
+          )}
+          {only?.kind === 'folder' && !inSet && setId === null && (
+            <button type="button" onClick={() => void actions.markSet(only.path).then(done)}>
+              Mark as Model Set
+            </button>
+          )}
+          {only?.kind === 'set' && (
+            <button type="button" onClick={() => void actions.unmarkSet(only.modelId!, only.name).then(done)}>
+              Unmark Model Set
             </button>
           )}
           {only?.kind === 'model' && (
@@ -176,9 +201,9 @@ export function FolderView({ path, version }: { path: string; version: number })
           <FolderImages
             className="folder-images"
             images={data.images}
-            // The library root has no card, so no Cover.
-            cover={path === '' ? undefined : data.cover}
-            setCover={path === '' ? undefined : (img) => api.setFolderCover(path, img.path)}
+            // A Set's Cover is chosen in its header; the library root has no card, so no Cover.
+            cover={path === '' || setId !== null ? undefined : data.cover}
+            setCover={path === '' || setId !== null ? undefined : (img) => api.setFolderCover(path, img.path)}
           />
         </section>
       )}
@@ -190,6 +215,20 @@ export function FolderView({ path, version }: { path: string; version: number })
           defaultHint="First image"
           onClose={() => setChoosingCover(false)}
         />
+      )}
+    </>
+  );
+
+  return (
+    <section className="page">
+      {uploader.ui}
+      <Breadcrumbs folder={path} />
+      {setId === null ? (
+        body
+      ) : (
+        <SetFrame setId={setId} version={version} photoAdder={photoAdder}>
+          {body}
+        </SetFrame>
       )}
     </section>
   );
