@@ -1,4 +1,4 @@
-import type { CoverChoice, FolderImage, Part, PrintPhoto } from '@stl-wrangler/shared';
+import type { CoverChoice, FolderImage, Part, PrintPhoto, SetModel } from '@stl-wrangler/shared';
 
 /** One choice in the cover picker. `choice` is what gets saved; null is the default. */
 export interface Candidate<T = CoverChoice> {
@@ -36,6 +36,28 @@ export function coverCandidates(photos: PrintPhoto[], images: FolderImage[], par
         label: p.partPath,
         url: p.thumbnailUrl,
         choice: { kind: 'part' as const, fileId: p.id },
+      })),
+  ];
+}
+
+/** Every possible Cover for a Model Set: its Print Photos, images anywhere in it, and its Models' Covers. */
+export function setCoverCandidates(
+  setPath: string,
+  photos: PrintPhoto[],
+  images: FolderImage[],
+  models: SetModel[],
+): Candidate[] {
+  return [
+    ...coverCandidates(photos, images, []).map((c) =>
+      c.choice?.kind === 'image' ? { ...c, label: c.choice.path.slice(setPath.length + 1) } : c,
+    ),
+    ...models
+      .filter((m) => m.coverUrl !== null)
+      .map((m) => ({
+        key: `model:${m.modelId}`,
+        label: `Model: ${m.setPath}`,
+        url: m.coverUrl,
+        choice: { kind: 'model' as const, modelId: m.modelId },
       })),
   ];
 }

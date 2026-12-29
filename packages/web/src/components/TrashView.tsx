@@ -8,7 +8,7 @@ import { useRefresh } from '../lib/refresh';
 import { routeHref } from '../lib/route';
 import { useFetch } from '../lib/useFetch';
 
-const KIND = { model: 'Model', stl: 'STL', part: 'Part', folder: 'Folder' } as const;
+const KIND = { set: 'Model Set', model: 'Model', stl: 'STL', part: 'Part', folder: 'Folder' } as const;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** Where an entry came from, as the user would describe it. */
@@ -120,7 +120,7 @@ export function TrashView({ version }: { version: number }) {
                 </small>
               </span>
               <small className="trash-meta">
-                {(e.kind === 'model' || e.kind === 'folder') && `${plural(e.stlCount, 'STL')} · `}
+                {e.kind !== 'stl' && e.kind !== 'part' && `${plural(e.stlCount, 'STL')} · `}
                 {formatBytes(e.size)}
                 <br />
                 Deleted {new Date(e.trashedAt).toLocaleString()}

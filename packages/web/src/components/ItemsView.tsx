@@ -106,7 +106,7 @@ export function ItemsView({ query, version }: { query: string; version: number }
               selecting={selecting}
               onClick={(shift) => selection.click(item.path, shift)}
             >
-              <ItemCard item={item} matchedParts={item.matchedParts} />
+              <ItemCard item={item} matchedParts={item.matchedParts} showSet />
             </Selectable>
           ))}
         </div>

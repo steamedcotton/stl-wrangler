@@ -207,6 +207,12 @@ a {
   border: 1px solid currentColor;
   vertical-align: 1px;
 }
+/* Model Sets get their own colour, so a Set card never reads as a Model. */
+.badge.set {
+  background: #a0522d;
+  border-color: #a0522d;
+  color: white;
+}
 .tags {
   display: flex;
   flex-wrap: wrap;
@@ -229,6 +235,29 @@ a {
   align-items: baseline;
   gap: 12px;
   margin-bottom: 12px;
+}
+.set-header {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  gap: 16px;
+}
+.set-header h2 {
+  margin: 0 0 4px;
+}
+.set-kind {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #a0522d;
+}
+.set-header .tags {
+  margin: 6px 0;
+}
+.set-cover {
+  flex: 0 0 160px;
+  border-radius: 8px;
+  overflow: hidden;
 }
 .detail-header h2 {
   margin: 0;

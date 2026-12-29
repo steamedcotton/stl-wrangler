@@ -16,16 +16,20 @@ _Avoid_: Mesh, object, asset
 A folder in the Library whose STLs together make up one printable thing, organized as a single unit.
 _Avoid_: Project, kit, thing, design
 
+**Model Set**:
+A folder in the Library that groups many Models and Standalone STLs released together, such as an artist's monthly release, however its folders are arranged. A Model Set never sits inside a Model or another Model Set. What's in a Model Set is decided by where it sits on disk; the Models and STLs inside keep their own tags and photos.
+_Avoid_: Bundle, collection, pack, release
+
 **Standalone STL**:
 An STL that is not part of any Model and is organized on its own.
 _Avoid_: Loose file, orphan
 
 **Part**:
-An STL anywhere inside a Model's folder, including its subfolders. Models never contain other Models.
+An STL anywhere inside a Model's folder, including its subfolders. Models never contain other Models or Model Sets.
 _Avoid_: Component, piece, sub-file
 
 **Item**:
-A Model or a Standalone STL: the unit that shows up in the grid and that carries tags and print photos.
+A Model Set, a Model or a Standalone STL: the unit that shows up in the grid and that carries tags and print photos. A Model Set's tags are its own: they don't pass to what's inside it.
 _Avoid_: Entry, thing, record
 
 ## Lifecycle
@@ -61,7 +65,7 @@ A picture the user took of a real-world print, attached to an Item.
 _Avoid_: Image, picture, gallery
 
 **Cover**:
-The image shown on an Item's or a folder's card: a folder image, a Thumbnail or a Print Photo.
+The image shown on an Item's or a folder's card: a folder image, a Thumbnail, a Print Photo, or for a Model Set the Cover of one of its Models.
 _Avoid_: Hero image, preview
 
 **Thumbnail**:

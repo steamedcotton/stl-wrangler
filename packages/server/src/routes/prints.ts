@@ -21,6 +21,12 @@ const coverChoice = {
     {
       type: 'object',
       additionalProperties: false,
+      required: ['kind', 'modelId'],
+      properties: { kind: { const: 'model' }, modelId: { type: 'integer' } },
+    },
+    {
+      type: 'object',
+      additionalProperties: false,
       required: ['kind', 'photoId'],
       properties: { kind: { const: 'photo' }, photoId: { type: 'integer' } },
     },

@@ -4,7 +4,7 @@ import { stat } from 'node:fs/promises';
 import type { Db } from '../db/client.js';
 import { files, models } from '../db/schema.js';
 import { hashFile } from './hash.js';
-import { noteMovedPart, reconcileMembership } from './models.js';
+import { noteMovedInSet, noteMovedPart, reconcileMembership } from './models.js';
 import { toAbsolute } from './paths.js';
 
 // Brings the database in line with the disk, one file at a time. Called for
@@ -54,6 +54,7 @@ export async function fileSeen(db: Db, libraryRoot: string, relPath: string, kno
       .get();
     if (moved) {
       if (moved.modelId !== null) noteMovedPart(tx, moved.modelId, moved.path, relPath);
+      noteMovedInSet(tx, moved.path, relPath);
       tx.update(files)
         .set({ ...fields, path: relPath })
         .where(eq(files.id, moved.id))

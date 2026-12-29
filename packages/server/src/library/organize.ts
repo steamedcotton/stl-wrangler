@@ -5,7 +5,17 @@ import type { Conn, Db, Tx } from '../db/client.js';
 import { files, folderCovers, items, itemTags, models, photos, tags } from '../db/schema.js';
 import { isDataPath, type LibraryContext } from './browse.js';
 import { DomainError } from './errors.js';
-import { containingModel, markModel, presentModels, reconcileMembership, unmarkModel } from './models.js';
+import {
+  containingModel,
+  containingSet,
+  markModel,
+  markSet,
+  presentModels,
+  presentSets,
+  reconcileMembership,
+  unmarkModel,
+  unmarkSet,
+} from './models.js';
 import { isInside, isNormalized, isStl, joinPath, parentOf, toAbsolute } from './paths.js';
 
 // Changes the user makes through the app: create folders, move and rename,
@@ -137,6 +147,16 @@ async function checkMoves(ctx: LibraryContext, moves: Move[]): Promise<string[]>
 
     const sourceModel = containingModel(ctx.db, from);
     const destModel = containingModel(ctx.db, to);
+    if (isDir) {
+      const movingSet = presentSets(ctx.db).find((x) => x.path === from || isInside(x.path, from));
+      if (movingSet && destModel) {
+        throw new DomainError(`Models can’t contain Model Sets: ${movingSet.path} can’t go inside ${destModel.path}`);
+      }
+      const destSet = containingSet(ctx.db, parentOf(to));
+      if (movingSet && destSet && destSet.id !== movingSet.id) {
+        throw new DomainError(`Model Sets can’t contain Model Sets: ${movingSet.path} can’t go inside ${destSet.path}`);
+      }
+    }
     if (isDir && destModel) {
       const nested = presentModels(ctx.db).find((m) => m.path === from || isInside(m.path, from));
       if (nested)
@@ -185,7 +205,7 @@ function followChosenImages(tx: Tx, from: string, to: string): void {
         .run();
     }
   }
-  for (const m of presentModels(tx)) {
+  for (const m of [...presentModels(tx), ...presentSets(tx)]) {
     const item = tx.select().from(items).where(eq(items.modelId, m.id)).get();
     if (!item || item.coverImage === null) continue;
     const now = moved(joinPath(m.path, item.coverImage));
@@ -288,7 +308,7 @@ export function markModels(ctx: LibraryContext, folders: string[], { preview = f
 export function unmark(ctx: LibraryContext, modelId: number, { preview = false } = {}): string[] {
   return inTransaction(ctx.db, preview, (tx) => {
     const model = tx.select().from(models).where(eq(models.id, modelId)).get();
-    if (!model) throw new DomainError(`No Model with id ${modelId}`);
+    if (!model || model.kind !== 'model') throw new DomainError(`No Model with id ${modelId}`);
     const { tags: tagNames, photos: photoCount } = baggage(tx, { modelId });
     const parts = presentFilesAt(tx, model.path).filter((f) => f.modelId === modelId);
     const largest = [...parts].sort((a, b) => b.size - a.size || a.path.localeCompare(b.path))[0];
@@ -306,6 +326,42 @@ export function unmark(ctx: LibraryContext, modelId: number, { preview = false }
         `Its ${plural(photoCount, 'photo')} will go to its largest STL, ${path.posix.basename(largest.path)}.`,
       );
     }
+    return warnings;
+  });
+}
+
+/** Marks a folder as a Model Set. Returns the warnings. */
+export function markSetOp(ctx: LibraryContext, folder: string, { preview = false } = {}): string[] {
+  return inTransaction(ctx.db, preview, (tx) => {
+    markSet(tx, ctx.libraryRoot, folder);
+    return [];
+  });
+}
+
+/**
+ * Turns a Model Set back into a plain folder. Returns the warnings, which
+ * list what is lost: the Set's own tags, Print Photos and chosen Cover.
+ */
+export function unmarkSetOp(ctx: LibraryContext, setId: number, { preview = false } = {}): string[] {
+  return inTransaction(ctx.db, preview, (tx) => {
+    const set = tx.select().from(models).where(eq(models.id, setId)).get();
+    if (!set || set.kind !== 'set') throw new DomainError(`No Model Set with id ${setId}`);
+    const { tags: tagNames, photos: photoCount } = baggage(tx, { modelId: setId });
+    const item = tx.select().from(items).where(eq(items.modelId, setId)).get();
+    const hasCover = item && (item.coverPhotoId ?? item.coverImage ?? item.coverModelId) !== null;
+
+    unmarkSet(tx, setId);
+
+    const lost = [
+      tagNames.length > 0 && `its ${plural(tagNames.length, 'tag')} (${tagNames.map((t) => `#${t}`).join(' ')})`,
+      photoCount > 0 && `its ${plural(photoCount, 'Print Photo')}`,
+      hasCover && 'its chosen Cover',
+    ].filter((x): x is string => typeof x === 'string');
+    const warnings = [
+      `${path.posix.basename(set.path)} will be a plain folder again. The Models and STLs inside it stay as they are.`,
+    ];
+    if (lost.length > 0) warnings.push(`The Model Set’s ${lost.join(', ').replace(/^its /, '')} will be deleted.`);
+    // A plain unmark with nothing to lose still asks: it is a change of kind.
     return warnings;
   });
 }
