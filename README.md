@@ -24,6 +24,16 @@ For development, run `STL_LIBRARY=/path/to/your/stls npm run dev` and open http:
 
 The app stores its database and thumbnails in a `.stl-wrangler/` folder inside your STL directory.
 
+### With Docker
+
+```sh
+docker build -t stl-wrangler .
+docker run -d --init --name stl-wrangler --user "$(id -u):$(id -g)" \
+  -v /path/to/your/stls:/library -p 127.0.0.1:4321:4321 stl-wrangler
+```
+
+`--user` makes files the app creates belong to you. The app has no login, so anyone who can reach the port can change and delete your STLs: use `-p 4321:4321` only on a network you trust.
+
 ## Tech stack
 
 - **Language:** TypeScript (server and frontend, one repo)
